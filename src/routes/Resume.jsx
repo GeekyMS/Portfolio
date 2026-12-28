@@ -13,10 +13,12 @@ const EXPERIENCE = [
     {
         slug: 'commonwealth',
         bullets: [
-            `Worked on multimodal search over ${cw.photos} ecological restoration photos. In acceptance testing, finding a photo went from ${cw.lookup.before.replace('~', 'about ')} to ${cw.lookup.after.replace('<', 'under ')} (team result).`,
-            'Built the event-driven ingestion path on S3, SQS and Lambda: a work queue before Bedrock image tagging and a results queue after it, each with its own retries and dead-letter queue. Zero failed jobs in observed bursts of 300+ images.',
-            `Cut input-token cost on the text-to-SQL search endpoint by about ${cw.caching.reduction.replace('~', '')} with Bedrock prompt caching, measured in CloudWatch, over indexed Aurora PostgreSQL (GIN and B-tree).`,
-            `ArcGIS location search mapping EXIF GPS to ${cw.zones} zones; Cognito and enterprise SSO; CloudWatch and X-Ray; AWS CDK.`,
+            `Part of the team that built multimodal search over ${cw.photos} ecological restoration photos. In acceptance testing, finding a photo went from ${cw.lookup.before.replace('~', 'about ')} to ${cw.lookup.after.replace('<', 'under ')} (team result).`,
+            'Wrote the AWS CDK infrastructure for the event-driven ingestion pipeline (the pipeline code was a team effort): four Lambdas, a work queue before Bedrock image tagging and a results queue after it, each with its own dead-letter queue, an API Gateway and two CloudWatch dashboards. Zero failed jobs in observed bursts of 300+ images.',
+            `Owned prompt caching on the text-to-SQL search endpoint, cutting input-token cost by about ${cw.caching.reduction.replace('~', '')} with Bedrock prompt caching, measured in CloudWatch, over indexed Aurora PostgreSQL (GIN and B-tree).`,
+            'Owned staff sign-in through Cognito and enterprise SSO, with the backend verifying the token on every protected request.',
+            'Owned the React frontend’s data layer on TanStack Query: shared query-key factories, cache defaults, hover prefetching for the Search and QA/QC pages, and one global handler that sends expired sessions back to sign-in.',
+            `Team platform work also included ArcGIS location search mapping EXIF GPS to ${cw.zones} zones, and CloudWatch and X-Ray tracing.`,
         ],
     },
     {

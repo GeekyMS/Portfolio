@@ -74,8 +74,9 @@ export const toolIndex = [
         { tools: 'Bedrock, text-to-SQL, prompt caching', work: 'commonwealth', what: 'image tagging and natural-language search' },
     ] },
     { area: 'Infrastructure', items: [
-        { tools: 'S3, SQS, Lambda, Aurora PostgreSQL', work: 'commonwealth', what: 'two-queue ingestion pipeline' },
+        { tools: 'AWS CDK, S3, SQS, Lambda', work: 'commonwealth', what: 'infrastructure for the two-queue ingestion pipeline' },
         { tools: 'Cognito, CloudWatch, X-Ray, AWS CDK', work: 'commonwealth', what: 'sign-in, monitoring, tracing, provisioning' },
+        { tools: 'React, TanStack Query', work: 'commonwealth', what: 'frontend caching, hover prefetching, session expiry' },
         { tools: 'gRPC, Docker', work: 'datavault', what: 'connectors and deployment' },
         { tools: 'Django, SQLite', work: 'pennywise', what: 'a hackathon budgeting app' },
     ] },
