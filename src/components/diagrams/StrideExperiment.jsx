@@ -5,10 +5,14 @@ import { COLS, LANES, REGION, ROWS, strideAccess } from '../../lib/stride';
 // Eight lanes each read one float from an 8 × 8 row-major matrix. Every value
 // shown is calculated from the addresses in lib/stride.js. Nothing is timed.
 
+// Each pattern is one line of code. Picking a line sets the access pattern,
+// so the code and the matrix always show the same thing.
 const PATTERNS = [
-    { id: 1, label: 'Adjacent' },
-    { id: 2, label: 'Stride 2' },
-    { id: 8, label: 'Stride 8' },
+    { id: 'adjacent', label: 'Adjacent', stride: 1, code: (i0) => `x = M[${i0} + lane];` },
+    { id: 'stride2', label: 'Stride 2', stride: 2, code: (i0) => `x = M[${i0} + 2 * lane];` },
+    { id: 'stride8', label: 'Stride 8', stride: 8, code: (i0) => `x = M[${i0} + 8 * lane];` },
+    { id: 'row', label: 'Row-wise', stride: 1, start: 16, code: () => 'x = M[2][lane];   // along row 2' },
+    { id: 'col', label: 'Column-wise', stride: 8, start: 3, code: () => 'x = M[lane][3];   // down column 3' },
 ];
 
 const maxStart = (stride) => ROWS * COLS - 1 - (LANES - 1) * stride;
@@ -88,42 +92,39 @@ export function StridePreview() {
 }
 
 export default function StrideExperiment({ showMeasured = true }) {
-    const [stride, setStride] = useState(1);
+    const [patternId, setPatternId] = useState('adjacent');
     const [start, setStart] = useState(0);
-    const access = strideAccess(stride, start);
+    const pattern = PATTERNS.find((p) => p.id === patternId);
+    const fixed = pattern.start !== undefined;
+    const i0 = fixed ? pattern.start : start;
+    const access = strideAccess(pattern.stride, i0);
     const id = useId();
-    const limit = maxStart(stride);
+    const limit = maxStart(pattern.stride);
 
-    const choose = (s) => {
-        setStride(s);
-        setStart((v) => Math.min(v, maxStart(s)));
+    const choose = (p) => {
+        setPatternId(p.id);
+        if (p.start === undefined) setStart((v) => Math.min(v, maxStart(p.stride)));
     };
     const reset = () => {
-        setStride(1);
+        setPatternId('adjacent');
         setStart(0);
     };
 
     return (
         <div className="figure-frame lab">
             <div className="figure-bar">
-                <div className="seg" role="group" aria-label="Access pattern">
-                    {PATTERNS.map((p) => (
-                        <button key={p.id} type="button" aria-pressed={stride === p.id} onClick={() => choose(p.id)}>
-                            {p.label}
-                        </button>
-                    ))}
-                </div>
+                <span className="meta">Eight lanes, one float each</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <label htmlFor={`${id}-start`} className="meta">
                         Lane 0 reads element
                     </label>
-                    <button type="button" className="btn" onClick={() => setStart((v) => Math.max(0, v - 1))} disabled={start <= 0} aria-label="Start one element earlier">
+                    <button type="button" className="btn" onClick={() => setStart((v) => Math.max(0, v - 1))} disabled={fixed || start <= 0} aria-label="Start one element earlier">
                         −
                     </button>
                     <output id={`${id}-start`} className="mono num" style={{ minWidth: '2ch', textAlign: 'center' }} aria-live="polite">
-                        {start}
+                        {i0}
                     </output>
-                    <button type="button" className="btn" onClick={() => setStart((v) => Math.min(limit, v + 1))} disabled={start >= limit} aria-label="Start one element later">
+                    <button type="button" className="btn" onClick={() => setStart((v) => Math.min(limit, v + 1))} disabled={fixed || start >= limit} aria-label="Start one element later">
                         +
                     </button>
                     <button type="button" className="btn" onClick={reset}>
@@ -142,9 +143,19 @@ export default function StrideExperiment({ showMeasured = true }) {
                     </p>
                 </div>
 
-                <div className="lab-readout" aria-live="polite">
+                <div className="lab-readout">
+                    <ul className="code-lines" aria-label="Access pattern, as code">
+                        {PATTERNS.map((p) => (
+                            <li key={p.id}>
+                                <button type="button" aria-pressed={p.id === patternId} onClick={() => choose(p)}>
+                                    <code>{p.code(p.id === patternId ? i0 : 0)}</code>
+                                    <span className="meta">{p.label}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
                     <p className="tag-illustrative">Calculated</p>
-                    <dl className="lab-stats">
+                    <dl className="lab-stats" aria-live="polite">
                         <div>
                             <dt>Regions touched</dt>
                             <dd className="num">{access.regions.length}</dd>

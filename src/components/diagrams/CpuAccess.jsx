@@ -97,7 +97,7 @@ export default function CpuAccess() {
             <div className="cpu-grid">
                 <div style={{ padding: '6px 16px 0' }}>
                     <CpuTable selected={mode} onSelect={setMode} />
-                    <p className="caption">* {derived.note}</p>
+                    {derived && <p className="caption">* {derived.note}</p>}
                 </div>
                 <div className="cpu-diagram">
                     <svg viewBox={`0 0 ${SIZE + PAD * 2} ${SIZE + PAD * 2}`} className="cpu-svg" role="img" aria-label={m.caption}>

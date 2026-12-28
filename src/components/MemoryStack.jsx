@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { milestones } from '../content/milestones';
+import { getProject } from '../content/projects';
 import { clamp01, ease, pts, r1, rng, span } from '../lib/draw';
 import { useReducedMotion } from '../lib/motion';
 
@@ -23,7 +24,8 @@ const C = Math.cos(Math.PI / 6);
 const S = 0.5;
 const W = 8;
 const D = 5;
-const GAP = 2.9;
+// Six layers fill the same height five used to: 5 × 2.32 ≈ 4 × 2.9.
+const GAP = 2.32;
 const thickness = (i) => (i === 0 ? 0.75 : 0.42);
 const zBottom = (i) => i * GAP;
 const zTop = (i) => zBottom(i) + thickness(i);
@@ -44,6 +46,7 @@ const BANDS = [
     { row: 1, col: 3 },
     { row: 2, col: 2 },
     { row: 1, col: 1 },
+    { row: 2, col: 3 },
 ];
 const BAND_LEN = 4;
 const cellX = (c) => 0.5 + c;
@@ -51,7 +54,7 @@ const cellY = (r) => 0.5 + r;
 
 // Timeline for Replay: a short hold on main(), then one step per layer.
 const HOLD_MS = 700;
-const STEP_MS = 2250;
+const STEP_MS = 1850;
 const TOTAL_MS = HOLD_MS + LAST * STEP_MS;
 const progressAt = (ms) => (ms < HOLD_MS ? 0 : Math.min(LAST, (ms - HOLD_MS) / STEP_MS));
 
@@ -402,8 +405,8 @@ export default function MemoryStack() {
                 >
                     <desc id="ms-desc">
                         An exploded isometric stack of memory layers, drawn like a page from an old chip
-                        manual. One layer per milestone, from First API call at the bottom to GPU kernels at
-                        the top. The selected layer is {m.title}.
+                        manual. One layer per milestone, from {milestones[0].label} at the bottom to{' '}
+                        {milestones[LAST].label} at the top. The selected layer is {m.title}.
                     </desc>
                     <defs>
                         <pattern id="ms-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)">
@@ -487,7 +490,7 @@ export default function MemoryStack() {
                                     />
                                     <text x={LABEL_X} y={r1(L.anchor[1]) + 3.5}>
                                         <tspan className="ms-label-index">{String(i + 1).padStart(2, '0')}</tspan>
-                                        <tspan dx="8">{ms.title}</tspan>
+                                        <tspan dx="8">{ms.label}</tspan>
                                     </text>
                                 </g>
                             </g>
@@ -546,15 +549,31 @@ export default function MemoryStack() {
                     <Link to={m.href} className="ms-title">
                         {m.title}
                     </Link>
-                    <code className="ms-code" title="Illustrative code, not from the project">
+                    <code className="ms-code" title="An illustrative C-style metaphor, not code from the project">
                         {m.code}
                     </code>
                 </div>
                 <p className="ms-question">{m.question}</p>
+                <p className="ms-note">
+                    {m.note}{' '}
+                    <span className="ms-links">
+                        <Link to={m.href}>{projectName(m.href)}</Link>
+                        {m.related?.map((r) => (
+                            <Link key={r.href} to={r.href}>
+                                {r.label}
+                            </Link>
+                        ))}
+                    </span>
+                </p>
             </figcaption>
         </figure>
     );
 }
+
+const projectName = (href) => {
+    const p = getProject(href.replace('/work/', ''));
+    return p ? p.shortTitle || p.title : 'Read more';
+};
 
 function PlayIcon({ phase }) {
     if (phase === 'playing') {

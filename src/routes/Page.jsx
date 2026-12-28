@@ -1,5 +1,8 @@
 import { Suspense } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import DeskArt from '../components/art/DeskArt';
+import { getProject } from '../content/projects';
+import { status, statusLabel } from '../content/status';
 import { getPage, formatDate, loadPageBody } from '../lib/content';
 import { useHead } from '../lib/head';
 import { Body } from './Note';
@@ -24,10 +27,35 @@ export default function Page() {
                 {page.summary && <p className="lede">{page.summary}</p>}
             </header>
             <div className="article">
+                {slug === 'now' && <NowStatus />}
+                {slug === 'uses' && <DeskArt />}
                 <Suspense fallback={null}>
                     <Body load={loadPageBody(page)} />
                 </Suspense>
             </div>
         </article>
+    );
+}
+
+// /now's status comes from src/content/status.js, the same place Home, Work and About read it.
+function NowStatus() {
+    const n = status.next;
+    return (
+        <div className="now-status">
+            <p className="meta">
+                <span className="status-tag">{statusLabel[n.state]}</span> {n.when} · {n.place}
+            </p>
+            <p className="now-status-line">{n.line}</p>
+            <ul className="meta">
+                {status.current.map((slug) => {
+                    const p = getProject(slug);
+                    return (
+                        <li key={slug}>
+                            {p.role}, <Link to={`/work/${slug}`}>{p.org}</Link> · {p.when}
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
     );
 }

@@ -1,27 +1,42 @@
 import { Link } from 'react-router-dom';
 import { education, site, skills } from '../content/site';
 import { getProject } from '../content/projects';
+import { status } from '../content/status';
+import { archFilter, citationCheck, commonwealth as cw, extraction, matmulCuda, miniosTests, robotics as rl, sentinel as sn, transformerFullRun as full, transformerTraining as tt } from '../content/benchmarks';
 import { useHead } from '../lib/head';
 
 // An HTML résumé built from the same content as the rest of the site. When
 // public/resume.pdf exists, the header links straight to the PDF instead.
+const [openmp, openblas] = tt.runs;
+
 const EXPERIENCE = [
     {
         slug: 'commonwealth',
         bullets: [
-            'Worked on a multimodal search platform over roughly 100,000 ecological restoration images. In the pilot, finding a photo went from about 12 minutes to under 2 (team result).',
-            'Built ingestion on S3, SQS, Lambda, Bedrock and Aurora PostgreSQL, decoupled from model inference. No failed jobs across burst tests of 300+ images.',
-            'Cut token cost on the text-to-SQL search endpoint by about 56% with prompt prefix caching.',
-            'Integrated enterprise single sign-on for state agency staff.',
+            `Worked on multimodal search over ${cw.photos} ecological restoration photos. In acceptance testing, finding a photo went from ${cw.lookup.before.replace('~', 'about ')} to ${cw.lookup.after.replace('<', 'under ')} (team result).`,
+            'Built the event-driven ingestion path on S3, SQS and Lambda: a work queue before Bedrock image tagging and a results queue after it, each with its own retries and dead-letter queue. Zero failed jobs in observed bursts of 300+ images.',
+            `Cut input-token cost on the text-to-SQL search endpoint by about ${cw.caching.reduction.replace('~', '')} with Bedrock prompt caching, measured in CloudWatch, over indexed Aurora PostgreSQL (GIN and B-tree).`,
+            `ArcGIS location search mapping EXIF GPS to ${cw.zones} zones; Cognito and enterprise SSO; CloudWatch and X-Ray; AWS CDK.`,
+        ],
+    },
+    {
+        slug: 'arch-lab',
+        bullets: [
+            `Profiled an encrypted-database GPU filter: row summation was ${Math.round(archFilter.rowSumShare * 100)}% of execution time. Replaced it with a logical OR reduction for unique-key lookups: ${archFilter.results[1].speedup} GPU speedup at ${archFilter.results[1].workload}, ${archFilter.results[0].speedup} on small tables.`,
+            'Validated a six-stage encrypted tree index against plaintext; benchmarked full-scan and selector-based lookups.',
         ],
     },
     {
         slug: 'ml4ed',
         bullets: [
-            'Improved section-boundary extraction from 64% to 76% on a 25-paper benchmark with a multi-agent LLM pipeline that pairs ML layout detection with deterministic PDF-grounding gates.',
-            'Built a verifier / error-analyst feedback loop that converged on corrections within three iterations.',
-            'Designed a five-tier evaluation framework for LLM-generated long-form text, validated against human A/B and Likert protocols.',
+            `Built an LLM citation checker that verifies claims against the cited sources; detected ${(citationCheck.rate * 100).toFixed(1)}% of ${citationCheck.injected} deliberately injected citation errors.`,
+            'Built a seven-dimension LLM-as-judge pipeline comparing generated related-work sections with references.',
+            `Improved related-work extraction from 64% to 76% (${extraction.before} → ${extraction.after} of ${extraction.papers} papers) with Docling PDF-to-Markdown conversion and grounded boundary checks. Shipped an Overleaf extension for drafting and citation checks.`,
         ],
+    },
+    {
+        slug: 'robotics',
+        bullets: [`PPO curriculum for joystick-controlled quadruped locomotion across ${rl.envs.toLocaleString('en-US')} parallel MuJoCo simulations, widening target velocity ranges based on tracking error and fall rates. Simulation, ongoing.`],
     },
     {
         slug: 'tech-know',
@@ -31,26 +46,34 @@ const EXPERIENCE = [
 
 const PROJECTS = [
     {
-        slug: 'kernels',
+        slug: 'minios',
         bullets: [
-            '2.83× single-threaded CPU matmul speedup at N = 1024 (2.21 → 6.26 GFLOP/s) from cache locality and L1 tiling; 1.54× from pre-transposing B alone.',
-            'Untiled CUDA kernel at 429 GFLOP/s. Separable Gaussian blur 16.3× faster than direct convolution (1024 × 1024, 15 × 15 kernel).',
+            'Operating system in Rust: a no_std scheduler core (FIFO, Round Robin, CFS) shared unchanged between a macOS simulator and a bare-metal AArch64 kernel that boots in QEMU on an emulated Raspberry Pi 3 and 4.',
+            `Isolated user programs at EL0 with deny-by-default permission tickets, a read-only FAT32 file system and a shell; ${miniosTests.total} tests at milestone ${miniosTests.milestone}, including hostile programs that attack each defense.`,
         ],
     },
     {
         slug: 'transformer',
         bullets: [
-            'GPT-style transformer in NumPy with a hand-derived backward pass, including attention, matching PyTorch to 1e-5; gradients verified against finite differences.',
-            'Ported the operators to a C++ tensor library with an arena allocator and reverse-mode autograd tape, cross-checked against NumPy.',
+            'GPT-style transformer in NumPy with a hand-derived backward pass, including attention and softmax, matching the PyTorch reference to 1e-5; gradients checked against finite differences.',
+            `Ported the operators to a C++ tensor library with reverse-mode autograd and an arena allocator. Swapping handwritten OpenMP matmul for OpenBLAS took the first training update from ${openmp.seconds.toFixed(1)} s to ${openblas.seconds.toFixed(1)} s (${tt.speedup}×, CPU, ${tt.hardware}).`,
+            `Over a full 5,000-update run, the C++ version finished ${full.speedup}× faster than NumPy (${full.reduction}% less time), compared as whole pipelines.`,
         ],
     },
     {
-        slug: 'datavault',
-        bullets: ['Winner, HackUMass XIII. Natural-language querying over AES-256 encrypted data, with PII anonymization and guardrails against raw-data exposure.'],
+        slug: 'kernels',
+        bullets: [
+            '2.83× single-threaded CPU matmul speedup at N = 1024 (2.21 → 6.26 GFLOP/s) from cache locality and L1 tiling; 1.54× from pre-transposing B alone.',
+            `Untiled CUDA kernel at ${matmulCuda.gflops} GFLOP/s. Separable Gaussian blur 16.3× faster than direct convolution (1024 × 1024, 15 × 15 kernel).`,
+        ],
     },
     {
         slug: 'sentinel',
-        bullets: ['XGBoost intrusion detection on CICIDS2017 with 98.7% recall and 95.9% accuracy; model-written reports through the OpenAI API.'],
+        bullets: [`XGBoost intrusion detection on ${sn.dataset} with ${sn.features} flow features: ${sn.recall} recall and ${sn.accuracy} accuracy on ${sn.flows} evaluation flows. Scapy collection, Flask backend, React interface.`],
+    },
+    {
+        slug: 'datavault',
+        bullets: ['Best Use of Vultr, HackUMass XIII. Natural-language querying over AES-256 encrypted data, with PII anonymization and guardrails against raw-data exposure.'],
     },
 ];
 
@@ -81,7 +104,7 @@ export default function Resume() {
             <header className="page-head">
                 <h1 className="page-title">Résumé</h1>
                 <p className="meta" style={{ marginTop: 16 }}>
-                    {site.name} · <a href={`mailto:${site.email}`}>{site.email}</a> · <a href={site.github}>github.com/{site.githubHandle}</a> ·{' '}
+                    {site.name} · {site.location} · <a href={`mailto:${site.email}`}>{site.email}</a> · <a href={site.github}>github.com/{site.githubHandle}</a> ·{' '}
                     <a href={site.linkedin}>linkedin.com/in/razaalaqaband</a>
                 </p>
                 {site.resumePdf && (
@@ -103,6 +126,7 @@ export default function Resume() {
                             </p>
                             <ul>
                                 <li>{education.honors.join(', ')}</li>
+                                <li>Coursework: {education.coursework.join(', ')}</li>
                             </ul>
                         </div>
                     </li>
@@ -112,6 +136,15 @@ export default function Resume() {
             <section className="cv-section">
                 <h2 className="kicker">Experience</h2>
                 <ul>
+                    <li className="cv-entry">
+                        <div className="cv-when meta">{status.next.when}</div>
+                        <div>
+                            <h3>{status.next.org}</h3>
+                            <p className="meta">
+                                {status.next.role} · {status.next.place} · incoming
+                            </p>
+                        </div>
+                    </li>
                     {EXPERIENCE.map((e) => (
                         <Entry key={e.slug} {...e} />
                     ))}
