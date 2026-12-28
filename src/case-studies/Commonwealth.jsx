@@ -21,20 +21,22 @@ export default function Commonwealth() {
                 <h2 id="my-part">My part</h2>
                 <p>
                     I spent May to August 2026 as an AI/software engineering intern at the Massachusetts Executive
-                    Office of Technology Services and Security. We built the platform as a team, but four pieces of it
-                    were mine end to end. I built them, shipped them and was responsible for them:
+                    Office of Technology Services and Security. We built the platform as a team, but these pieces were
+                    mine end to end. I built them, shipped them and was responsible for them:
                 </p>
                 <ul>
                     <li>
                         the AWS CDK infrastructure for the ingestion pipeline, which turns an uploaded photo into
-                        searchable metadata (the code that runs inside it was shared work),
+                        searchable metadata,
                     </li>
+                    <li>the auto-tagging step inside that pipeline, which asks a model for each photo’s tags,</li>
                     <li>prompt caching on the natural-language search endpoint,</li>
                     <li>sign-in for agency staff, through Cognito and enterprise SSO,</li>
                     <li>the frontend’s data layer, built on TanStack Query.</li>
                 </ul>
                 <p>
-                    The rest of the platform shows up here too, since the pieces only make sense together.
+                    The rest of the pipeline’s code was shared work. It shows up here too, since the pieces only make
+                    sense together.
                 </p>
 
                 <h2 id="problem">The problem</h2>
@@ -93,17 +95,19 @@ export default function Commonwealth() {
 
             <div className="prose">
                 <p>
-                    Splitting it in two means each half can fail on its own. If the model call fails, the work
-                    message goes back on queue 1 and the model is tried again. If the database write fails, the
+                    Splitting it in two means each half can fail on its own. If the worker can’t read the photo or
+                    can’t hand off its result, the work message goes back on queue 1. If the database write fails, the
                     result is still sitting on queue 2, so the writer can try again without paying for another model
                     call.
                 </p>
 
                 <h2 id="inference">Model inference</h2>
                 <p>
-                    The worker takes one message at a time. It sends the image to a vision-language model on Bedrock
-                    along with the approved tag vocabulary, and asks for tags from that list. Bedrock only answers; the
-                    worker puts the result on queue 2.
+                    I wrote this step. The worker takes one message at a time. It shrinks the photo and re-encodes it
+                    as a JPEG under 3 MB, then sends it to a Claude vision model on Bedrock with the approved tag
+                    vocabulary, at temperature 0. Any tag that isn’t on the list is dropped. If the call fails or the
+                    answer can’t be parsed, the photo gets no tags instead of an error, so a bad answer never blocks
+                    an upload.
                 </p>
 
                 <h2 id="geography">Geographic search</h2>
@@ -126,7 +130,7 @@ export default function Commonwealth() {
                 <p>
                     Everything ends up as rows in Aurora PostgreSQL, one per photo. Tags are stored as an array with a
                     GIN index, so “photos that have all of these tags” is an index lookup rather than a scan. The
-                    columns people filter and sort by, like dates and status, have ordinary B-tree indexes.
+                    columns people filter and sort by have B-tree indexes.
                 </p>
 
                 <h2 id="search">Natural-language search</h2>
@@ -148,17 +152,15 @@ export default function Commonwealth() {
             <div className="prose">
                 <h2 id="reliability">Reliability and failure handling</h2>
                 <p>
-                    Each queue retries on its own. A message is only deleted when the Lambda that took it finishes
-                    without an error. Otherwise it becomes visible again after a timeout and gets another try. After
-                    three failed receives, the queue moves it to its own dead-letter queue, where it waits for a
-                    person instead of blocking the photos behind it. A dashboard shows how deep both dead-letter
-                    queues are, so failed tagging gets noticed before anyone reports missing tags.
+                    Each queue retries on its own. A message is deleted only when its Lambda finishes without an
+                    error; otherwise it reappears after a timeout. After three failed receives it moves to that
+                    queue’s dead-letter queue, where it waits for a person instead of blocking other photos. A
+                    dashboard shows how deep both dead-letter queues are.
                 </p>
                 <p>
-                    CloudWatch collects the logs and the tagging success and failure counts. X-Ray tracing needed a
-                    small fix: SQS doesn’t carry trace context across a queue by itself, so each send stamps the
-                    trace header onto the message. That way one upload’s confirm, tagging and write show up as one
-                    trace instead of three unrelated ones.
+                    CloudWatch collects the logs and tagging counts. SQS doesn’t carry X-Ray trace context across a
+                    queue by itself, so each send stamps the trace header onto the message, and one upload shows up
+                    as one trace.
                 </p>
                 <p>
                     I wrote the CDK stack that defines all of this: four Lambdas, both queues and their dead-letter

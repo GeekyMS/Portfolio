@@ -117,15 +117,30 @@ export const SCENARIOS = [
         steps: success,
     },
     {
-        id: 'tag-retry',
+        // claude_autotagger.py catches every error and returns [], so a failed
+        // or unusable model answer is not retried: the photo is saved untagged.
+        id: 'no-tags',
         label: 'Model call fails',
         kind: 'failure',
         steps: [
-            ...success.slice(0, 4).map((s, i) => (i === 3 ? { ...s, failed: true, text: 'The Bedrock call fails. The worker raises an error instead of returning, so the work message isn’t deleted.' } : s)),
+            ...success.slice(0, 3),
+            { ...success[3], failed: true, text: 'The Bedrock call fails, or the answer isn’t usable. The tagger catches it and returns an empty tag list instead of raising an error.' },
+            { at: 'sqs-results', carrying: 'result', text: 'The worker still puts a result on queue 2, with no tags. Queue 1’s message is done. Nothing is retried, so one bad answer can’t hold the photo up.' },
+            success[5],
+            { at: 'aurora', carrying: 'row', done: true, text: 'The photo is saved without AI tags. A person can add tags to it later.' },
+        ],
+    },
+    {
+        // The handler re-raises when it can't read from S3 or send to queue 2.
+        id: 'read-retry',
+        label: 'Photo can’t be read',
+        kind: 'failure',
+        steps: [
+            ...success.slice(0, 2),
+            { ...success[2], failed: true, text: 'The worker can’t read the photo from S3, so it raises an error and the work message isn’t deleted.' },
             { at: 'sqs-ingest', carrying: 'work', attempt: 2, text: 'After its visibility timeout, the same work message shows up on queue 1 again. That’s receive 2 of 3.' },
-            { ...success[2], attempt: 2 },
-            { ...success[3], attempt: 2, text: 'This time Bedrock answers.' },
-            ...success.slice(4),
+            { ...success[2], attempt: 2, text: 'This time the read works.' },
+            ...success.slice(3),
         ],
     },
     {
@@ -145,8 +160,8 @@ export const SCENARIOS = [
         label: 'Dead-letter queue',
         kind: 'failure',
         steps: [
-            ...success.slice(0, 3),
-            { ...success[3], failed: true, text: 'The Bedrock call fails on receive 1.' },
+            ...success.slice(0, 2),
+            { ...success[2], failed: true, text: 'Reading the photo from S3 fails on receive 1.' },
             { at: 'sqs-ingest', carrying: 'work', attempt: 2, text: 'The work message comes back on queue 1 and fails again on receive 2, and again on receive 3.' },
             { at: 'dlq-ingest', carrying: 'work', parked: true, text: 'After three failed receives, queue 1 moves the message to its dead-letter queue. Every other photo keeps moving. This one waits for someone to look at it.' },
         ],
