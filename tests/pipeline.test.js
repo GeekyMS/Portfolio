@@ -77,6 +77,24 @@ test('a failed database write is retried from queue 2 without calling the model 
     assert.equal(after.at(-1), 'aurora');
 });
 
+test('a failed model call is not retried: the photo is saved with no tags', () => {
+    const steps = getScenario('no-tags').steps;
+    const failAt = steps.findIndex((s) => s.failed);
+    assert.equal(steps[failAt].at, 'bedrock');
+    const after = steps.slice(failAt + 1).map((s) => s.at);
+    assert.ok(!after.includes('sqs-ingest'));
+    assert.ok(!steps.some((s) => s.attempt));
+    assert.equal(after.at(-1), 'aurora');
+});
+
+test('a failed S3 read is retried from queue 1', () => {
+    const steps = getScenario('read-retry').steps;
+    const failAt = steps.findIndex((s) => s.failed);
+    assert.equal(steps[failAt].at, 'worker');
+    assert.equal(steps[failAt + 1].at, 'sqs-ingest');
+    assert.equal(steps.at(-1).at, 'aurora');
+});
+
 test('only the dead-letter scenario ends in a dead-letter queue, and it is queue 1’s', () => {
     for (const s of SCENARIOS) {
         const ends = s.steps.at(-1).at;
