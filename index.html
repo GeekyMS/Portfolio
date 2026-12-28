@@ -2,32 +2,34 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Raza Alaqaband</title>
-    <script>
-      try {
-        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-          document.documentElement.classList.add('dark');
-        }
-      } catch (e) {}
-    </script>
-    <meta name="description" content="Raza Alaqaband, CS at UMass Amherst. Systems, performance, and reliable ML infrastructure." />
-    <meta name="theme-color" content="#f0f0f0" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Raza Alaqaband, a CS student at UMass Amherst. Notes and case studies on CUDA kernels, a transformer built from scratch, and AI systems that have to work in production." />
+    <link rel="canonical" href="https://razaalaqaband.com/" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="theme-color" content="#FAF9F4" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Raza Alaqaband" />
     <meta property="og:title" content="Raza Alaqaband" />
-    <meta property="og:description" content="CS at UMass Amherst. Systems, performance, and reliable ML infrastructure." />
+    <meta property="og:description" content="Raza Alaqaband, a CS student at UMass Amherst. Notes and case studies on CUDA kernels, a transformer built from scratch, and AI systems that have to work in production." />
     <meta name="twitter:card" content="summary" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap"
-    />
+    <!--app-head-->
+    <script>
+      // Apply the saved or system theme before first paint.
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var root = document.documentElement;
+          if (dark) root.classList.add('dark');
+          root.style.colorScheme = dark ? 'dark' : 'light';
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#131311' : '#FAF9F4');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--app-html--></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

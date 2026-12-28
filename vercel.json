@@ -1,5 +1,9 @@
 {
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/experience", "destination": "/work", "permanent": true },
+    { "source": "/experience/eotss", "destination": "/work/commonwealth", "permanent": true },
+    { "source": "/experience/ml4ed", "destination": "/work/ml4ed", "permanent": true },
+    { "source": "/work/eotss", "destination": "/work/commonwealth", "permanent": true }
   ]
 }

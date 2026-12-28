@@ -1,76 +1,85 @@
 import { Link } from 'react-router-dom';
-import useDocumentTitle from '../components/useDocumentTitle';
-import { currentlyItems } from '../content/work';
+import { education, reading, site } from '../content/site';
+import { useHead } from '../lib/head';
 
-const exploring = ['Performance engineering', 'GPU programming', 'ML systems', 'Evaluation and reliability'];
-
-const About = () => {
-    useDocumentTitle('About');
+export default function About() {
+    useHead({ title: 'About', path: '/about', description: 'Raza Alaqaband studies computer science at UMass Amherst and works on GPU kernels, ML systems and AI infrastructure.' });
     return (
-        <div className="pt-32 pb-20 px-4">
-            <div className="max-w-2xl mx-auto">
-                <div className="mb-12">
-                    <div className="eink-title">
-                        <h1 className="text-4xl font-black m-0">About</h1>
-                    </div>
+        <div className="wrap">
+            <header className="page-head">
+                <h1 className="page-title">About</h1>
+            </header>
+
+            <div className="about">
+                <div className="about-label kicker">Story</div>
+                <div className="prose about-body">
+                    <p>
+                        I study computer science at UMass Amherst, in the Commonwealth Honors College. I’ll graduate in
+                        May 2028.
+                    </p>
+                    <p>
+                        I got into AI by calling an API. In <Link to="/work/sentinel">Project Sentinel</Link>, in the
+                        summer of 2025, that call was the last step: an XGBoost model flagged an intrusion in network
+                        traffic, and a language model wrote it up so a person could read it.
+                    </p>
+                    <p>
+                        Since then I’ve mostly been going down a layer at a time. At the ML4Ed Lab I work on a{' '}
+                        <Link to="/work/ml4ed">pipeline that has to decide whether to believe a model</Link>. At EOTSS I
+                        spent a summer on <Link to="/work/commonwealth">what happens around a model in production</Link>:
+                        queues, retries, cost. On my own I wrote a{' '}
+                        <Link to="/work/transformer">transformer without autograd</Link>, then the C++ tensor library
+                        under it, then started writing <Link to="/work/kernels">CUDA kernels</Link>.
+                    </p>
+                    <p className="pull">I build systems to find out what the abstraction is hiding.</p>
+                    <p>
+                        Before college, I led five instructors in a city-wide program teaching Python in Srinagar, to
+                        more than 150 students. I taught a cohort of more than thirty myself, up to computer vision with
+                        OpenCV.
+                    </p>
+                    {/* Room to say more about these. */}
+                    <p>Outside of all this: F1, lifting and robotics.</p>
                 </div>
 
-                <p className="text-lg leading-relaxed mb-4">
-                    I like problems where the convenient abstraction eventually stops being enough.
-                </p>
-                <p className="text-lg leading-relaxed mb-4 opacity-90">
-                    Sometimes that means looking below matrix multiplication into cache lines and warp
-                    accesses. Sometimes it means implementing backpropagation instead of calling it.
-                </p>
-                <p className="text-lg leading-relaxed mb-16 opacity-90">
-                    And sometimes it means building queues, verification layers, and evaluation systems
-                    around models — because a working model is not the same thing as a reliable system.
-                </p>
+                <div className="about-label kicker">Currently</div>
+                <ul className="about-list">
+                    <li>Undergraduate researcher, ML4Ed Lab, UMass Amherst</li>
+                    <li>Learning to write performant, hardware-aware code</li>
+                </ul>
 
-                <section className="mb-16">
-                    <h2 className="text-xl font-bold mb-4">Currently Exploring</h2>
-                    <ul className="grid grid-cols-2 gap-3 font-mono text-sm">
-                        {exploring.map((item) => (
-                            <li key={item} className="flex items-start gap-2">
-                                <span className="mt-1.5 w-1.5 h-1.5 bg-current flex-shrink-0" />
-                                {item}
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-
-                <section className="mb-16">
-                    <h2 className="text-xl font-bold mb-4">Currently</h2>
-                    <ul className="space-y-2 font-mono text-sm">
-                        {currentlyItems.map((item) => (
-                            <li key={item.role}>
-                                <span className="font-bold">{item.role}</span>
-                                <span className="opacity-60"> · {item.context}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-
-                <section className="mb-16">
-                    <h2 className="text-xl font-bold mb-4">Education</h2>
-                    <p className="font-mono text-sm">
-                        <span className="font-bold">University of Massachusetts Amherst</span>
-                        <br />
-                        B.S. in Computer Science · Commonwealth Honors College · GPA 4.0/4.0 · May 2028
-                        <br />
-                        Chancellor's Award · HackUMass XIII Winner · Hack(H)er413 Winner · Dean's List
+                <div className="about-label kicker">Education</div>
+                <div className="about-list">
+                    <p style={{ fontWeight: 600 }}>{education.school}</p>
+                    <p>
+                        {education.degree} · {education.college} · GPA {education.gpa} · {education.graduation}
                     </p>
-                </section>
+                    <p className="meta" style={{ marginTop: 6 }}>
+                        {education.honors.join(' · ')}
+                    </p>
+                </div>
 
-                <Link
-                    to="/"
-                    className="link-arrow"
-                >
-                    ← BACK HOME
-                </Link>
+                <div className="about-label kicker">Reading</div>
+                <ul className="about-list">
+                    {reading.map((b) => (
+                        <li key={b.title}>
+                            {b.note ? <Link to={`/notes/${b.note}`}><em>{b.title}</em></Link> : <em>{b.title}</em>}
+                            <span className="meta"> · {b.author}</span>
+                        </li>
+                    ))}
+                </ul>
+
+                <div className="about-label kicker">Contact</div>
+                <ul className="about-list">
+                    <li>
+                        <a href={`mailto:${site.email}`}>{site.email}</a>
+                    </li>
+                    <li>
+                        <a href={site.github}>github.com/{site.githubHandle}</a>
+                    </li>
+                    <li>
+                        <a href={site.linkedin}>linkedin.com/in/razaalaqaband</a>
+                    </li>
+                </ul>
             </div>
         </div>
     );
-};
-
-export default About;
+}

@@ -1,46 +1,50 @@
 import { Link } from 'react-router-dom';
-import useDocumentTitle from '../components/useDocumentTitle';
-import { ArrowRight } from 'lucide-react';
-import { notes } from '../content/notes';
+import { notes, formatDate } from '../lib/content';
+import { getProject } from '../content/projects';
+import { useHead } from '../lib/head';
 
-const Notes = () => {
-    useDocumentTitle('Notes');
+export function NoteMeta({ note }) {
+    const parts = [];
+    if (note.draft) parts.push(<span key="d" className="draft-badge">Draft</span>);
+    if (note.reading) parts.push(<span key="r">Reading</span>);
+    if (note.date) parts.push(<time key="t" dateTime={note.date}>{formatDate(note.date)}</time>);
+    if (note.updated) parts.push(<span key="u">updated <time dateTime={note.updated}>{formatDate(note.updated)}</time></span>);
+    if (note.stage) parts.push(<span key="s" className="stage" data-stage={note.stage}>{note.stage}</span>);
     return (
-        <div className="pt-32 pb-20 px-4">
-            <div className="max-w-3xl mx-auto">
-                <div className="mb-12">
-                    <div className="eink-title">
-                        <h1 className="text-4xl font-black m-0">Notes</h1>
-                    </div>
-                </div>
+        <p className="meta" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', alignItems: 'center' }}>
+            {parts}
+        </p>
+    );
+}
 
-                <ul className="space-y-4">
-                    {notes.map((note) => (
-                        <li key={note.slug}>
-                            <Link
-                                to={`/notes/${note.slug}`}
-                                className="group flex items-center justify-between eink-border px-5 py-4 no-underline text-current transition-colors hover:bg-fg/10"
-                            >
-                                <span className="font-mono text-sm font-bold group-hover:text-accent">
-                                    {note.title}
-                                </span>
-                                <ArrowRight size={16} className="opacity-60 group-hover:opacity-100" />
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-
-                <div className="mt-12">
-                    <Link
-                        to="/"
-                        className="link-arrow"
-                    >
-                        ← BACK HOME
-                    </Link>
-                </div>
+export default function Notes() {
+    useHead({
+        title: 'Notes',
+        path: '/notes',
+        description: 'Short notes from projects in progress: observations, measurements and questions I haven’t answered yet.',
+    });
+    return (
+        <div className="wrap">
+            <header className="page-head">
+                <h1 className="page-title">Notes</h1>
+                <p className="lede">
+                    Things I noticed while working on something, written before I’ve finished thinking about them.
+                    Some get dated updates later; some turn into a project page.
+                </p>
+            </header>
+            <div className="notes-index">
+                {notes.map((n) => {
+                    const project = n.project && getProject(n.project);
+                    return (
+                        <Link key={n.slug} to={`/notes/${n.slug}`} className="note-item">
+                            <NoteMeta note={n} />
+                            <h2 style={{ marginTop: 6, fontSize: '1.375rem', fontWeight: 600, letterSpacing: '-0.02em' }}>{n.title}</h2>
+                            <p>{n.summary}</p>
+                            {project && <p className="meta" style={{ marginTop: 8 }}>Part of {project.title}</p>}
+                        </Link>
+                    );
+                })}
             </div>
         </div>
     );
-};
-
-export default Notes;
+}

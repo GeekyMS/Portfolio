@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-server
 *.local
 
 # Editor directories and files
@@ -27,3 +28,6 @@ dist-ssr
 src/components/Cube.jsx
 # Local Claude Code skills
 .claude/skills/
+# Local notes and design brief
+PUBLISHING.local.md
+src/Portfolio-Revamp.md
