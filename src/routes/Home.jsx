@@ -1,21 +1,33 @@
 import { Link } from 'react-router-dom';
 import MemoryStack from '../components/MemoryStack';
 import ProjectArt from '../components/art/ProjectArt';
-import { StridePreview } from '../components/diagrams/StrideExperiment';
+import { SchedulerPreview } from '../components/diagrams/SchedulerSim';
 import { ArrowRight } from '../components/icons';
-import { getProject } from '../content/projects';
-import { experiments } from '../content/lab';
+import { byTier, getProject, kinds, sourceLink } from '../content/projects';
+import { getExperiment } from '../content/lab';
 import { site } from '../content/site';
+import { status, statusLabel } from '../content/status';
 import { notes, formatDate } from '../lib/content';
 import { useHead } from '../lib/head';
 
-const ROWS = ['transformer', 'kernels', 'ml4ed'];
+// Three flagship projects with their illustrations, then a compact list of
+// the rest by tier. Everything is on /work.
+const FEATURED = ['minios', 'transformer', 'commonwealth'];
+const FEATURE_NOTE = {
+    minios: 'Rust · no_std · AArch64 · QEMU',
+    transformer: 'NumPy → C++ · autograd tape · arena · OpenBLAS',
+    commonwealth: 'S3 → SQS 1 → Lambda → Bedrock → SQS 2 → Lambda → Aurora',
+};
+const FEATURE_CTA = {
+    minios: 'Run the scheduler',
+    transformer: 'Step through attention, forward and back',
+    commonwealth: 'Follow one photo through it',
+};
 
 export default function Home() {
     useHead({ path: '/' });
-    const featured = getProject('commonwealth');
     const latest = notes.filter((n) => !n.draft).slice(0, 3);
-    const lab = experiments[0];
+    const lab = getExperiment('scheduler');
 
     return (
         <>
@@ -28,11 +40,19 @@ export default function Home() {
                         </h1>
                         <div className="hero-intro">
                             <p>
-                                I’m a CS student at UMass Amherst. I got into AI by calling an API. At some point I wanted
-                                to know how much of it I could build myself.
+                                I’m a computer science student at UMass Amherst. I got into AI by making API calls.
+                                Eventually I wanted to understand what was happening underneath, so I started
+                                building transformers, writing CUDA kernels, and lately an operating system.
                             </p>
-                            <p>Lately I’ve been writing CUDA kernels and figuring out where the time goes.</p>
+                            <p>
+                                These days I’m most interested in GPU programming, ML infrastructure, operating systems
+                                and distributed systems. I write down what I find out along the way.
+                            </p>
                         </div>
+                        <p className="status-line">
+                            <span className="status-tag">{statusLabel[status.next.state]}</span>
+                            <Link to="/now">{status.next.line}</Link>
+                        </p>
                         <p className="hero-links">
                             <a href={site.github}>GitHub</a>
                             <a href={site.linkedin}>LinkedIn</a>
@@ -51,43 +71,76 @@ export default function Home() {
                     </Link>
                 </div>
 
-                <Link to={`/work/${featured.slug}`} className="featured">
-                    <div className="featured-art">
-                        <ProjectArt art={featured.art} />
-                    </div>
-                    <div>
-                        <p className="meta">
-                            {featured.org} · {featured.role} · {featured.when}
-                        </p>
-                        <h3 style={{ marginTop: 10 }}>
-                            <span className="label">{featured.title}</span>
-                        </h3>
-                        <p style={{ marginTop: 14, maxWidth: '30em' }}>{featured.lede}</p>
-                        <p className="arrow-link" style={{ marginTop: 18 }}>
-                            <span className="label">Read the case study</span> <ArrowRight />
-                        </p>
-                    </div>
-                </Link>
-
-                <div className="rows" style={{ marginTop: 'clamp(40px, 5vw, 64px)' }}>
-                    {ROWS.map((slug) => {
+                <div className="features">
+                    {FEATURED.map((slug) => {
                         const p = getProject(slug);
+                        const src = sourceLink(p);
                         return (
-                            <Link key={slug} to={`/work/${slug}`} className="row">
-                                <div className="row-glyph" aria-hidden="true">
-                                    <ProjectArt art={p.art} variant="glyph" />
+                            <article key={slug} className="featured">
+                                <Link to={`/work/${slug}`} className="featured-art" style={{ viewTransitionName: `art-${slug}` }} viewTransition tabIndex={-1} aria-hidden="true">
+                                    <ProjectArt art={p.art} />
+                                </Link>
+                                <div>
+                                    <p className="meta">
+                                        {p.org ? `${p.org} · ` : ''}
+                                        {p.when}
+                                        {p.status && <span className="featured-status"> · {p.status}</span>}
+                                    </p>
+                                    <h3 style={{ marginTop: 10 }}>
+                                        <Link to={`/work/${slug}`} className="featured-title" viewTransition>
+                                            <span className="label">{p.title}</span>
+                                        </Link>
+                                    </h3>
+                                    {p.featured.map((para) => (
+                                        <p key={para.slice(0, 20)} className="featured-text">
+                                            {para}
+                                        </p>
+                                    ))}
+                                    <p className="meta featured-note">{FEATURE_NOTE[slug]}</p>
+                                    <p className="featured-links">
+                                        <Link to={`/work/${slug}`} className="arrow-link">
+                                            <span className="label">{FEATURE_CTA[slug]}</span> <ArrowRight />
+                                        </Link>
+                                        {src && (
+                                            <a href={src.href} className="meta">
+                                                Source
+                                            </a>
+                                        )}
+                                    </p>
                                 </div>
-                                <h3 className="row-title">
-                                    <span className="label">{p.title}</span>
-                                </h3>
-                                <p className="row-text">{p.lede}</p>
-                                <p className="row-side meta">
-                                    <span style={{ display: 'block', color: 'var(--ink)' }}>{p.outcomes[0].value}</span>
-                                    {p.outcomes[0].label}
-                                </p>
-                            </Link>
+                            </article>
                         );
                     })}
+                </div>
+
+                <div className="more-work">
+                    {[
+                        [2, 'Research and technical depth'],
+                        [3, 'More engineering work'],
+                    ].map(([tier, heading]) => (
+                        <section key={tier} aria-label={heading}>
+                            <h3 className="meta more-head">{heading}</h3>
+                            <ul className="more-list">
+                                {byTier(tier).map((p) => (
+                                    <li key={p.slug}>
+                                        <Link to={`/work/${p.slug}`} className="more-item" viewTransition>
+                                            <span className="more-glyph" aria-hidden="true">
+                                                {p.art && <ProjectArt art={p.art} variant="glyph" />}
+                                            </span>
+                                            <span className="more-title">
+                                                <span className="label">{p.shortTitle && p.org ? p.shortTitle : p.title}</span>
+                                                <span className="meta">
+                                                    {' '}
+                                                    {kinds[p.kind]} · {p.year}
+                                                </span>
+                                            </span>
+                                            <span className="more-text">{p.summary}</span>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    ))}
                 </div>
             </section>
 
@@ -104,7 +157,7 @@ export default function Home() {
                             <Link key={n.slug} to={`/notes/${n.slug}`} className="note-item">
                                 <p className="meta">
                                     {n.reading ? 'Reading · ' : ''}
-                                    {n.date ? formatDate(n.updated || n.date) : n.stage ? <span className="stage" data-stage={n.stage}>{n.stage}</span> : null}
+                                    {n.date || n.updated ? formatDate(n.updated || n.date) : n.stage ? <span className="stage" data-stage={n.stage}>{n.stage}</span> : null}
                                 </p>
                                 <h3 style={{ marginTop: 4 }}>{n.title}</h3>
                                 <p>{n.summary}</p>
@@ -123,7 +176,7 @@ export default function Home() {
                     <Link to={`/lab/${lab.slug}`} className="lab-card">
                         <div className="lab-card-art" aria-hidden="true">
                             <div style={{ padding: '18px 22px 6px' }}>
-                                <StridePreview />
+                                <SchedulerPreview />
                             </div>
                         </div>
                         <div className="lab-card-body">

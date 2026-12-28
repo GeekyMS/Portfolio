@@ -13,6 +13,12 @@ const caseStudies = {
     transformer: lazy(() => import('../case-studies/Transformer')),
     kernels: lazy(() => import('../case-studies/Kernels')),
     ml4ed: lazy(() => import('../case-studies/ML4Ed')),
+    'arch-lab': lazy(() => import('../case-studies/ArchLab')),
+    robotics: lazy(() => import('../case-studies/Robotics')),
+    minios: lazy(() => import('../case-studies/MiniOS')),
+    scribe: lazy(() => import('../case-studies/Scribe')),
+    datavault: lazy(() => import('../case-studies/DataVault')),
+    sentinel: lazy(() => import('../case-studies/Sentinel')),
 };
 
 export default function Project() {
@@ -28,6 +34,7 @@ export default function Project() {
     const CaseStudy = caseStudies[project.slug];
     const related = notesForProject(project.slug);
     const experiment = project.lab && getExperiment(project.lab);
+    const see = (project.see || []).map(getProject).filter(Boolean);
     const index = projects.indexOf(project);
     const next = projects[(index + 1) % projects.length];
 
@@ -53,12 +60,30 @@ export default function Project() {
                         )}
                         {project.org && (
                             <>
-                                <dt>Where</dt>
+                                <dt>With</dt>
                                 <dd>{project.org}</dd>
                             </>
                         )}
                         <dt>When</dt>
                         <dd>{project.when}</dd>
+                        {project.status && (
+                            <>
+                                <dt>Status</dt>
+                                <dd>{project.status}</dd>
+                            </>
+                        )}
+                        {project.award && (
+                            <>
+                                <dt>Award</dt>
+                                <dd>{project.award}</dd>
+                            </>
+                        )}
+                        {project.place && (
+                            <>
+                                <dt>Where</dt>
+                                <dd>{project.place}</dd>
+                            </>
+                        )}
                         {project.stack?.length > 0 && (
                             <>
                                 <dt>Stack</dt>
@@ -74,7 +99,7 @@ export default function Project() {
 
             {project.art && (
                 <div className="project-art">
-                    <div className="wrap" style={{ paddingInline: 0, maxWidth: 'calc(var(--maxw) - 2 * var(--gutter))' }}>
+                    <div className="wrap" style={{ paddingInline: 0, maxWidth: 'calc(var(--maxw) - 2 * var(--gutter))', viewTransitionName: `art-${project.slug}` }}>
                         <ProjectArt art={project.art} />
                     </div>
                 </div>
@@ -109,7 +134,7 @@ export default function Project() {
                     </div>
                 )}
 
-                {(related.length > 0 || experiment) && (
+                {(related.length > 0 || experiment || see.length > 0) && (
                     <aside className="related" aria-label="Related">
                         {experiment && (
                             <Link to={`/lab/${experiment.slug}`} className="note-item">
@@ -118,6 +143,13 @@ export default function Project() {
                                 <p>{experiment.summary}</p>
                             </Link>
                         )}
+                        {see.map((p) => (
+                            <Link key={p.slug} to={`/work/${p.slug}`} className="note-item">
+                                <p className="meta">{kinds[p.kind]}</p>
+                                <h3 style={{ marginTop: 4 }}>{p.title}</h3>
+                                <p>{p.summary}</p>
+                            </Link>
+                        ))}
                         {related.map((n) => (
                             <Link key={n.slug} to={`/notes/${n.slug}`} className="note-item">
                                 <p className="meta">{n.reading ? 'Reading note' : 'Note'}{n.date ? ` · ${formatDate(n.updated || n.date)}` : ''}</p>

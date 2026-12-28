@@ -16,3 +16,22 @@ export function useReducedMotion() {
     }, []);
     return reduced;
 }
+
+// Pauses a playing figure when it scrolls out of view or the tab is hidden.
+// It doesn't resume on its own: the reader presses play again.
+export function usePauseWhenHidden(ref, playing, pause) {
+    useEffect(() => {
+        const el = ref.current;
+        if (!el || !playing) return undefined;
+        const io = new IntersectionObserver(([e]) => {
+            if (!e.isIntersecting) pause();
+        });
+        io.observe(el);
+        const onVis = () => document.hidden && pause();
+        document.addEventListener('visibilitychange', onVis);
+        return () => {
+            io.disconnect();
+            document.removeEventListener('visibilitychange', onVis);
+        };
+    }, [ref, playing, pause]);
+}

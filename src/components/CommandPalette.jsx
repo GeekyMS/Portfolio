@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { projects, kinds } from '../content/projects';
 import { experiments } from '../content/lab';
 import { site, resumeHref } from '../content/site';
+import { status } from '../content/status';
 import { notes, pages } from '../lib/content';
 import { toggleTheme } from '../lib/theme';
 import { PaletteContext } from '../lib/palette';
@@ -24,8 +25,15 @@ function buildItems() {
             title: p.title,
             hint: `${kinds[p.kind]} · ${p.year}`,
             to: `/work/${p.slug}`,
-            keywords: [p.shortTitle, p.org, p.role, p.summary, (p.stack || []).join(' ')].join(' '),
+            keywords: [p.shortTitle, p.org, p.role, p.summary, (p.stack || []).join(' '), p.outcomes.map((o) => `${o.value} ${o.label}`).join(' ')].join(' '),
         })),
+        {
+            group: 'Work',
+            title: `${status.next.org}, incoming`,
+            hint: status.next.when,
+            to: '/work',
+            keywords: `${status.next.role} internship solidworks dassault next`,
+        },
         ...notes.map((n) => ({
             group: 'Notes',
             title: n.title,

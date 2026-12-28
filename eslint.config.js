@@ -27,7 +27,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['build/**/*.js', 'scripts/**/*.mjs', 'vite.config.js', 'tailwind.config.js'],
+    files: ['build/**/*.js', 'scripts/**/*.mjs', 'tests/**/*.js', 'vite.config.js', 'tailwind.config.js'],
     languageOptions: { globals: { ...globals.node, module: 'writable' } },
   },
 ])

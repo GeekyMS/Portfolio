@@ -1,187 +1,464 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { BURST, CARRYING, DEAD_LETTER, EDGES, FAILURE_EDGES, NODES, SCENARIOS, STAGES, burstTick, getNode } from '../../content/pipeline';
+import { useReducedMotion } from '../../lib/motion';
 
 /*
- * Follow one photo from upload to search. The architecture (S3, SQS, Lambda,
- * Bedrock, Aurora PostgreSQL, a dead-letter queue) is the real one. The
- * scenarios are illustrative: the failures, the retry limit of 3 and the burst
- * size are examples chosen to show the mechanism, not production settings.
+ * Follow one photo through the Commonwealth ingestion pipeline. Everything
+ * here is generated from src/content/pipeline.js: node positions follow the
+ * order of STAGES, playback walks a scenario's steps, and the transcript is
+ * the same steps as a list. The architecture is the real one; the runs are
+ * illustrative, and the burst view's rates are invented.
  */
 
-const NODES = {
-    s3: { label: 'S3', sub: 'upload lands', h: [70, 110], v: [205, 50] },
-    sqs: { label: 'SQS', sub: 'queue', h: [260, 110], v: [205, 165] },
-    lambda: { label: 'Lambda', sub: 'worker', h: [450, 110], v: [205, 280] },
-    bedrock: { label: 'Bedrock', sub: 'vision model', h: [640, 110], v: [205, 395] },
-    aurora: { label: 'Aurora', sub: 'PostgreSQL', h: [830, 110], v: [205, 510] },
-    dlq: { label: 'DLQ', sub: 'dead letters', h: [260, 255], v: [60, 165] },
+const STEP_MS = 1600;
+const TICK_MS = 180;
+
+const LAYOUTS = {
+    h: {
+        vb: [940, 300],
+        box: [118, 58],
+        stage: (i) => [64 + i * 135.3, 92],
+        dlq: (of) => [layoutX('h', of), 236],
+    },
+    v: {
+        vb: [360, 640],
+        box: [164, 56],
+        stage: (i) => [118, 46 + i * 86],
+        dlq: (of) => [298, layoutY('v', of)],
+    },
 };
-const EDGES = [
-    ['s3', 'sqs'],
-    ['sqs', 'lambda'],
-    ['lambda', 'bedrock'],
-    ['bedrock', 'aurora'],
-];
+function layoutX(l, id) {
+    return LAYOUTS[l].stage(STAGES.findIndex((s) => s.id === id))[0];
+}
+function layoutY(l, id) {
+    return LAYOUTS[l].stage(STAGES.findIndex((s) => s.id === id))[1];
+}
+const pos = (layout, id) => {
+    const i = STAGES.findIndex((s) => s.id === id);
+    if (i >= 0) return LAYOUTS[layout].stage(i);
+    const d = DEAD_LETTER.find((n) => n.id === id);
+    return LAYOUTS[layout].dlq(d.of);
+};
+const boxFor = (layout, node) => (node.kind === 'dlq' && layout === 'v' ? [112, 50] : LAYOUTS[layout].box);
 
-const ok = (attempt) => [
-    { at: 'lambda', attempt, text: `Attempt ${attempt}: a Lambda function receives the message.` },
-    { at: 'bedrock', attempt, text: 'Lambda sends the image to a vision-language model on Bedrock and gets tags and a description back.' },
-    { at: 'aurora', attempt, done: true, text: 'Lambda writes the metadata to Aurora PostgreSQL and reports success, so SQS deletes the message. The photo is now searchable.' },
-];
-const fail = (attempt, max) => [
-    { at: 'lambda', attempt, text: `Attempt ${attempt}: a Lambda function receives the message.` },
-    { at: 'bedrock', attempt, failed: true, text: 'The Bedrock call fails. Lambda reports the failure instead of success.' },
-    {
-        at: 'sqs',
-        attempt,
-        text:
-            attempt < max
-                ? 'Nothing deleted the message, so it becomes visible on the queue again once its visibility timeout runs out.'
-                : `That was receive number ${max}, the queue's limit in this example.`,
-    },
-];
-const arrive = [
-    { at: 's3', text: 'A photo lands in S3. As far as the person uploading it is concerned, they are done.' },
-    { at: 'sqs', text: 'S3 emits an event and a message describing the object goes onto the SQS queue.' },
-];
+/* ------------------------------------------------------------------ glyphs */
 
-const SCENARIOS = [
-    { id: 'ok', label: 'One photo', steps: [...arrive, ...ok(1)] },
-    { id: 'retry', label: 'A retry', steps: [...arrive, ...fail(1, 3), ...ok(2)] },
-    {
-        id: 'dlq',
-        label: 'Dead-letter queue',
-        steps: [
-            ...arrive,
-            ...fail(1, 3),
-            ...fail(2, 3),
-            ...fail(3, 3),
-            {
-                at: 'dlq',
-                parked: true,
-                text: 'SQS moves the message to the dead-letter queue. Every other photo keeps flowing; this one waits there for someone to inspect it.',
-            },
-        ],
-    },
-    {
-        id: 'burst',
-        label: '300 at once',
-        steps: [
-            { at: 's3', count: 300, text: '300 photos arrive together. Each upload finishes as soon as its object is in S3.' },
-            { at: 'sqs', count: 300, text: 'All 300 messages wait in the queue. Nothing upstream is waiting on the model.' },
-            { at: 'lambda', count: 300, text: 'Lambda works through the queue at whatever concurrency it is allowed. Slow model calls make the queue drain slower; they don’t turn into failed uploads.' },
-            { at: 'aurora', count: 300, done: true, text: 'Each message is deleted only after its row is written, so a photo is always either searchable, still on the queue, or in the dead-letter queue.' },
-        ],
-    },
-];
+function Glyph({ type }) {
+    if (type === 'photo') return <path d="M-7 4L-2 -2L1 1L3.5 -1.5L7 4Z M3 -4.5a1.4 1.4 0 1 0 0.01 0" className="pd-glyph" />;
+    if (type === 'work') return <path d="M-7 -4.5H7V4.5H-7Z M-7 -4.5L0 1L7 -4.5" className="pd-glyph" />;
+    if (type === 'result')
+        return (
+            <>
+                <path d="M-7 -4.5H7V4.5H-7Z M-7 -4.5L0 1L7 -4.5" className="pd-glyph" />
+                <circle cx="6.5" cy="4" r="3" className="pd-glyph-dot" />
+            </>
+        );
+    return <path d="M-6 0L-2 4L6 -4" className="pd-glyph pd-glyph-check" />;
+}
 
-const BOX_W = 112;
-const BOX_H = 56;
+/* ------------------------------------------------------------------ diagram */
 
-function Diagram({ layout, step, scenario }) {
-    const pos = (id) => NODES[id][layout];
-    const vb = layout === 'h' ? '0 0 900 320' : '0 0 300 580';
-    const at = pos(step.at);
-    const visited = new Set(scenario.steps.slice(0, scenario.steps.indexOf(step) + 1).map((s) => s.at));
-    const edge = (a, b, extra = '') => {
-        const [x1, y1] = pos(a);
-        const [x2, y2] = pos(b);
+function Diagram({ layout, scenario, index, selected, onSelect, burst }) {
+    const { vb } = LAYOUTS[layout];
+    const steps = scenario?.steps || [];
+    const step = steps[index];
+    const visited = new Set(steps.slice(0, index + 1).map((s) => s.at));
+    const arrowId = `pd-arrow-${layout}`;
+
+    const edge = (a, b, cls = '') => {
+        const [x1, y1] = pos(layout, a);
+        const [x2, y2] = pos(layout, b);
+        const [w1, h1] = boxFor(layout, getNode(a));
+        const [w2, h2] = boxFor(layout, getNode(b));
         const horizontal = Math.abs(x2 - x1) > Math.abs(y2 - y1);
-        const dx = horizontal ? Math.sign(x2 - x1) * BOX_W / 2 : 0;
-        const dy = horizontal ? 0 : Math.sign(y2 - y1) * BOX_H / 2;
-        return <path key={a + b + extra} d={`M${x1 + dx} ${y1 + dy}L${x2 - dx} ${y2 - dy}`} className={`pd-edge ${extra}`} markerEnd="url(#pd-arrow)" />;
+        const sx = horizontal ? Math.sign(x2 - x1) : 0;
+        const sy = horizontal ? 0 : Math.sign(y2 - y1);
+        const d = `M${x1 + (sx * w1) / 2} ${y1 + (sy * h1) / 2}L${x2 - (sx * w2) / 2 - sx * 3} ${y2 - (sy * h2) / 2 - sy * 3}`;
+        return <path key={a + b} d={d} className={`pd-edge ${cls}`} markerEnd={`url(#${arrowId})`} />;
     };
+
+    const markerAt = step && pos(layout, step.at);
+    const markerBox = step && boxFor(layout, getNode(step.at));
+    const markerXY =
+        step &&
+        (layout === 'h'
+            ? [markerAt[0], markerAt[1] - markerBox[1] / 2 - 17]
+            : [markerAt[0] - markerBox[0] / 2 - 22, markerAt[1]]);
+
     return (
-        <svg viewBox={vb} className={`pd-svg pd-${layout}`} role="img" aria-label={`Pipeline diagram. The photo is at ${NODES[step.at].label}.`}>
+        <svg viewBox={`0 0 ${vb[0]} ${vb[1]}`} className={`pd-svg pd-${layout}`} role="group" aria-label="Stages. Select one to read what happens there.">
             <defs>
-                <marker id="pd-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <marker id={arrowId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                     <path d="M0 0L8 4L0 8" fill="none" stroke="currentColor" strokeWidth="1.2" />
                 </marker>
-                <pattern id="pd-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <pattern id={`pd-hatch-${layout}`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                     <line x1="0" y1="0" x2="0" y2="4" stroke="currentColor" strokeWidth="0.7" />
                 </pattern>
             </defs>
+
             {EDGES.map(([a, b]) => edge(a, b))}
-            {edge('sqs', 'dlq', 'pd-edge-dlq')}
-            {Object.entries(NODES).map(([id, n]) => {
-                const [x, y] = n[layout];
-                const isHere = id === step.at;
+            {FAILURE_EDGES.map(([a, b]) => edge(a, b, 'pd-edge-dlq'))}
+
+            {NODES.map((n) => {
+                const [x, y] = pos(layout, n.id);
+                const [w, h] = boxFor(layout, n);
+                const isHere = step?.at === n.id;
+                const cls = [
+                    'pd-node',
+                    `pd-kind-${n.kind}`,
+                    isHere ? 'is-here' : '',
+                    visited.has(n.id) ? 'is-visited' : '',
+                    selected === n.id ? 'is-selected' : '',
+                    isHere && step.failed ? 'is-failed' : '',
+                ].join(' ');
+                const count = burst && (n.id === 'sqs-ingest' ? burst.queued1 : n.id === 'sqs-results' ? burst.queued2 : n.id === 'aurora' ? burst.written : null);
                 return (
-                    <g key={id} className={`pd-node ${isHere ? 'is-here' : ''} ${visited.has(id) ? 'is-visited' : ''} ${id === 'dlq' ? 'is-dlq' : ''}`}>
-                        <rect x={x - BOX_W / 2} y={y - BOX_H / 2} width={BOX_W} height={BOX_H} />
-                        {id === 'dlq' && <rect x={x - BOX_W / 2} y={y - BOX_H / 2} width={BOX_W} height={BOX_H} fill="url(#pd-hatch)" className="pd-hatch" />}
-                        <text x={x} y={y - 3} textAnchor="middle" className="pd-label">
+                    <g
+                        key={n.id}
+                        className={cls}
+                        data-node={n.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={selected === n.id}
+                        aria-label={`${n.label}, ${n.role}${n.kind === 'dlq' ? ', failure path' : ''}`}
+                        onClick={() => onSelect(n.id)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onSelect(n.id);
+                            }
+                        }}
+                    >
+                        <rect x={x - w / 2} y={y - h / 2} width={w} height={h} className="pd-box" rx={n.kind === 'model' ? 10 : 0} />
+                        {n.kind === 'dlq' && <rect x={x - w / 2} y={y - h / 2} width={w} height={h} fill={`url(#pd-hatch-${layout})`} className="pd-hatch" />}
+                        {n.kind === 'queue' && (
+                            <path
+                                d={[0, 1, 2, 3].map((k) => `M${x + w / 2 - 8 - k * 6} ${y - h / 2 + 6}V${y + h / 2 - 6}`).join('')}
+                                className="pd-slots"
+                            />
+                        )}
+                        {n.kind === 'store' && <path d={`M${x - w / 2} ${y - h / 2 + 5}H${x + w / 2}`} className="pd-slots" />}
+                        <text x={x - (n.kind === 'queue' ? 10 : 0)} y={y - 3} textAnchor="middle" className="pd-label">
                             {n.label}
                         </text>
-                        <text x={x} y={y + 14} textAnchor="middle" className="pd-sub">
-                            {n.sub}
+                        <text x={x - (n.kind === 'queue' ? 10 : 0)} y={y + 13} textAnchor="middle" className="pd-sub">
+                            {n.role}
                         </text>
+                        {n.id === 's3' && (
+                            <g transform={`translate(${x - w / 2 + 13} ${y - h / 2 + 15})`} className="pd-photo">
+                                <Glyph type="photo" />
+                            </g>
+                        )}
+                        {count != null && (
+                            <g className="pd-depth">
+                                <rect x={x - w / 2} y={y + h / 2 + 6} width={w} height={5} className="pd-depth-track" />
+                                <rect x={x - w / 2} y={y + h / 2 + 6} width={(w * count) / BURST.size} height={5} className="pd-depth-fill" />
+                                <text x={x} y={y + h / 2 + 26} textAnchor="middle" className="pd-count num">
+                                    {count}
+                                </text>
+                            </g>
+                        )}
+                        <rect x={x - w / 2 - 4} y={y - h / 2 - 4} width={w + 8} height={h + 8} className="pd-hit" />
                     </g>
                 );
             })}
-            <g className={`pd-packet ${step.failed ? 'is-failed' : ''} ${step.done ? 'is-done' : ''}`} style={{ transform: `translate(${at[0]}px, ${at[1] - BOX_H / 2 - 16}px)` }}>
-                <rect x="-11" y="-8" width="22" height="16" />
-                <path d="M-8 5L-2 -1L2 3L5 0L8 5" className="pd-packet-glyph" />
-                {step.failed && <path d="M14 -14l8 8M22 -14l-8 8" className="pd-x" />}
-                {step.count && (
-                    <text x="16" y="4" className="pd-count">
-                        ×{step.count}
-                    </text>
-                )}
-            </g>
+
+            {step && (
+                <g
+                    aria-hidden="true"
+                    className={`pd-marker ${step.failed ? 'is-failed' : ''} ${step.done ? 'is-done' : ''} ${step.parked ? 'is-parked' : ''}`}
+                    style={{ transform: `translate(${markerXY[0]}px, ${markerXY[1]}px)` }}
+                >
+                    <rect x="-12" y="-9" width="24" height="18" rx="2" />
+                    <Glyph type={step.carrying} />
+                    {step.failed && <path d="M14 -16l7 7M21 -16l-7 7" className="pd-x" />}
+                </g>
+            )}
         </svg>
     );
 }
 
-export default function PipelineDiagram() {
-    const [scenarioId, setScenarioId] = useState('ok');
-    const [index, setIndex] = useState(0);
-    const scenario = SCENARIOS.find((s) => s.id === scenarioId);
-    const step = scenario.steps[index];
-    const last = scenario.steps.length - 1;
+/* ------------------------------------------------------------------ component */
 
-    const choose = (id) => {
-        setScenarioId(id);
-        setIndex(0);
+const VIEWS = [...SCENARIOS.map((s) => ({ id: s.id, label: s.label, kind: s.kind })), { id: 'burst', label: '300 at once', kind: 'burst' }];
+const EMPTY_BURST = { queued1: 0, queued2: 0, written: 0 };
+
+export default function PipelineDiagram() {
+    const reduced = useReducedMotion();
+    const [view, setView] = useState('ok');
+    const [index, setIndex] = useState(0);
+    const [playing, setPlaying] = useState(false);
+    const [selected, setSelected] = useState(null);
+    const [burst, setBurst] = useState(EMPTY_BURST);
+    const rootRef = useRef(null);
+    const autoPaused = useRef(false);
+    const id = useId();
+
+    const isBurst = view === 'burst';
+    const scenario = isBurst ? null : SCENARIOS.find((s) => s.id === view);
+    const steps = scenario?.steps || [];
+    const last = steps.length - 1;
+    const step = steps[index];
+    const burstDone = burst.written === BURST.size;
+    const burstEmpty = burst.queued1 + burst.queued2 + burst.written === 0;
+
+    /* ----- playback ----- */
+
+    useEffect(() => {
+        if (!playing) return undefined;
+        if (isBurst) {
+            const t = setTimeout(() => {
+                const next = burstTick(burst);
+                setBurst(next);
+                if (next.written === BURST.size) setPlaying(false);
+            }, TICK_MS);
+            return () => clearTimeout(t);
+        }
+        if (index >= last) {
+            setPlaying(false);
+            return undefined;
+        }
+        const t = setTimeout(() => setIndex((i) => Math.min(last, i + 1)), STEP_MS);
+        return () => clearTimeout(t);
+    }, [playing, index, last, isBurst, burst]);
+
+    // Pause while scrolled away or in a background tab, and carry on when it comes back.
+    useEffect(() => {
+        const el = rootRef.current;
+        let visible = true;
+        const sync = () => {
+            const run = visible && !document.hidden;
+            setPlaying((p) => {
+                if (!run && p) {
+                    autoPaused.current = true;
+                    return false;
+                }
+                if (run && !p && autoPaused.current) {
+                    autoPaused.current = false;
+                    return true;
+                }
+                return p;
+            });
+        };
+        const io = new IntersectionObserver(([e]) => {
+            visible = e.isIntersecting;
+            sync();
+        });
+        io.observe(el);
+        document.addEventListener('visibilitychange', sync);
+        return () => {
+            io.disconnect();
+            document.removeEventListener('visibilitychange', sync);
+        };
+    }, []);
+
+    const stop = () => {
+        autoPaused.current = false;
+        setPlaying(false);
     };
 
+    const choose = (v) => {
+        stop();
+        setView(v);
+        setIndex(0);
+        setSelected(null);
+        setBurst(v === 'burst' ? { queued1: BURST.size, queued2: 0, written: 0 } : EMPTY_BURST);
+    };
+
+    const go = useCallback(
+        (i) => {
+            autoPaused.current = false;
+            setPlaying(false);
+            setSelected(null);
+            setIndex(Math.max(0, Math.min(last, i)));
+        },
+        [last],
+    );
+
+    const primary = () => {
+        autoPaused.current = false;
+        if (playing) return setPlaying(false);
+        if (isBurst) {
+            if (burstDone || burstEmpty) setBurst({ queued1: BURST.size, queued2: 0, written: 0 });
+            return setPlaying(true);
+        }
+        setSelected(null);
+        if (index >= last) setIndex(0);
+        setPlaying(true);
+    };
+    const primaryLabel = playing ? 'Pause' : isBurst ? (burstDone ? 'Replay' : burst.queued1 === BURST.size ? 'Play' : 'Resume') : index >= last ? 'Replay' : index > 0 ? 'Resume' : 'Play';
+
+    const selectNode = (nodeId) => {
+        stop();
+        setSelected(nodeId);
+        const at = steps.findIndex((s) => s.at === nodeId);
+        if (at >= 0) setIndex(at);
+    };
+
+    const onKeyDown = (e) => {
+        if (e.target.closest('button, details')) return;
+        if (isBurst) return;
+        const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+        if (e.key in keys) {
+            e.preventDefault();
+            go(index + keys[e.key]);
+        } else if (e.key === 'Home') {
+            e.preventDefault();
+            go(0);
+        } else if (e.key === 'End') {
+            e.preventDefault();
+            go(last);
+        } else if (e.key === ' ' || e.key === 'k') {
+            e.preventDefault();
+            primary();
+        }
+    };
+
+    const here = step && getNode(step.at);
+    const inspected = selected && getNode(selected);
+
     return (
-        <div className="figure-frame pd">
+        <div ref={rootRef} className={`figure-frame pd ${reduced ? 'is-reduced' : ''}`}>
             <div className="figure-bar">
-                <div className="seg" role="group" aria-label="Scenario">
-                    {SCENARIOS.map((s) => (
-                        <button key={s.id} type="button" aria-pressed={s.id === scenarioId} onClick={() => choose(s.id)}>
-                            {s.label}
+                <div className="seg seg-wrap" role="group" aria-label="Scenario">
+                    {VIEWS.map((v) => (
+                        <button key={v.id} type="button" aria-pressed={v.id === view} onClick={() => choose(v.id)} className={v.kind !== 'success' ? 'is-optional' : ''}>
+                            {v.label}
                         </button>
                     ))}
                 </div>
-                <span className="tag-illustrative">Illustrative scenario</span>
+                <span className="tag-illustrative">{isBurst ? 'Toy model · invented rates' : 'Real architecture · illustrative run'}</span>
             </div>
-            <div className="pd-canvas">
-                <Diagram layout="h" step={step} scenario={scenario} />
-                <Diagram layout="v" step={step} scenario={scenario} />
+
+            <div
+                className="pd-canvas"
+                tabIndex={0}
+                role="group"
+                aria-roledescription="pipeline diagram"
+                aria-label={isBurst ? 'Burst view. Use the buttons to play or step.' : 'Ingestion pipeline. Left and right arrow keys step through it, space plays and pauses.'}
+                aria-describedby={`${id}-now`}
+                onKeyDown={onKeyDown}
+            >
+                {['h', 'v'].map((layout) => (
+                    <Diagram key={layout} layout={layout} scenario={scenario} index={index} selected={selected} onSelect={selectNode} burst={isBurst ? burst : null} />
+                ))}
             </div>
+
             <div className="figure-foot pd-foot">
                 <div className="pd-controls">
-                    <button type="button" className="btn" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
-                        ← Back
+                    <button type="button" className="btn btn-primary" onClick={primary}>
+                        <PlayGlyph playing={playing} replay={primaryLabel === 'Replay'} />
+                        {primaryLabel}
                     </button>
-                    <span className="meta num" aria-hidden="true">
-                        {index + 1} / {last + 1}
-                    </span>
-                    <button type="button" className="btn" onClick={() => setIndex((i) => Math.min(last, i + 1))} disabled={index === last}>
-                        Next step →
-                    </button>
-                    {index === last && (
-                        <button type="button" className="btn" onClick={() => setIndex(0)}>
-                            Start over
+                    {isBurst ? (
+                        <button type="button" className="btn" onClick={() => { stop(); setBurst((b) => burstTick(b)); }} disabled={burstDone}>
+                            Next tick →
                         </button>
+                    ) : (
+                        <>
+                            <button type="button" className="btn" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous step">
+                                ← Back
+                            </button>
+                            <span className="meta num pd-count-label" aria-hidden="true">
+                                {index + 1} / {last + 1}
+                            </span>
+                            <button type="button" className="btn" onClick={() => go(index + 1)} disabled={index === last} aria-label="Next step">
+                                Next →
+                            </button>
+                        </>
                     )}
                 </div>
-                <p className="pd-text" aria-live="polite">
-                    {step.attempt && scenarioId !== 'ok' && <span className="meta">Receive count {step.attempt} · </span>}
-                    {step.text}
+
+                <div id={`${id}-now`} className="pd-text" aria-live="polite">
+                    {isBurst ? (
+                        <p>
+                            <span className="pd-where">
+                                Queue 1 <b className="num">{burst.queued1}</b> · Queue 2 <b className="num">{burst.queued2}</b> · Written <b className="num">{burst.written}</b>/{BURST.size}
+                            </span>
+                            {burst.queued1 === BURST.size
+                                ? ' 300 photos are confirmed at once. Their work messages all wait in queue 1; nobody’s upload waits on the model.'
+                                : burstDone
+                                  ? ' Both queues have drained. Each photo went through both queues once.'
+                                  : ' Queue 1 drains at the speed of the model calls. Queue 2 fills with results and drains into Aurora.'}
+                        </p>
+                    ) : (
+                        <p>
+                            <span className="pd-where">
+                                {here.label} · {here.role}
+                                {step.attempt ? ` · receive ${step.attempt}` : ''} · <span className="pd-carry">{CARRYING[step.carrying]}</span>
+                            </span>{' '}
+                            {step.text}
+                        </p>
+                    )}
+                    {inspected && (
+                        <p className="pd-about">
+                            <b>
+                                {inspected.label} · {inspected.role}.
+                            </b>{' '}
+                            {inspected.about}
+                        </p>
+                    )}
+                </div>
+
+                <p className="pd-legend meta">
+                    {isBurst
+                        ? 'The rates are made up to show the shape of a burst, not the real concurrency. What we observed in testing: bursts of 300+ images with zero failed jobs.'
+                        : 'Arrows show the order things happen in, not who calls whom. Dashed arrows are failure paths, off the normal route.'}
                 </p>
+
+                {!isBurst && (
+                    <details className="pd-transcript">
+                        <summary className="meta">The whole sequence as text</summary>
+                        <ol>
+                            {steps.map((s, i) => {
+                                const n = getNode(s.at);
+                                return (
+                                    <li key={i} aria-current={i === index ? 'step' : undefined}>
+                                        <b>
+                                            {n.label} · {n.role}
+                                            {s.attempt ? `, receive ${s.attempt}` : ''}.
+                                        </b>{' '}
+                                        {s.text}
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                    </details>
+                )}
             </div>
+        </div>
+    );
+}
+
+function PlayGlyph({ playing, replay }) {
+    if (playing)
+        return (
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <rect x="1.5" y="1" width="2.2" height="8" fill="currentColor" />
+                <rect x="6.3" y="1" width="2.2" height="8" fill="currentColor" />
+            </svg>
+        );
+    if (replay)
+        return (
+            <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <path d="M10 6A4 4 0 1 1 8.6 3" />
+                <path d="M8.9 0.8V3.3H6.4" />
+            </svg>
+        );
+    return (
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <path d="M2 1L9 5L2 9Z" fill="currentColor" />
+        </svg>
+    );
+}
+
+// A small static version for Lab cards.
+export function PipelinePreview() {
+    const ok = SCENARIOS[0];
+    return (
+        <div aria-hidden="true" inert>
+            <Diagram layout="h" scenario={ok} index={4} selected={null} onSelect={() => {}} burst={null} />
         </div>
     );
 }
