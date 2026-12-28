@@ -55,7 +55,7 @@ await fs.writeFile(path.join(dist, '404.html'), page('/404', missing, { notFound
 for (const [from, to] of Object.entries(redirects)) {
     await write(
         from,
-        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Moved</title><link rel="canonical" href="${SITE}${to}"><meta http-equiv="refresh" content="0; url=${to}"><meta name="robots" content="noindex"></head><body><p>This page moved to <a href="${to}">${to}</a>.</p></body></html>`,
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Moved</title><link rel="icon" type="image/svg+xml" href="/logo.svg"><link rel="canonical" href="${SITE}${to}"><meta http-equiv="refresh" content="0; url=${to}"><meta name="robots" content="noindex"></head><body><p>This page moved to <a href="${to}">${to}</a>.</p></body></html>`,
     );
 }
 

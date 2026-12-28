@@ -13,40 +13,47 @@ export default function Commonwealth() {
                     about themselves.
                 </p>
                 <p>
-                    In acceptance testing, a lookup that used to take about twelve minutes took less than two. That
-                    result belongs to the whole team and to the staff who tested it. This page is mostly about what
-                    happened to a photo before anyone could search for it.
+                    In acceptance testing, a lookup that used to take about twelve minutes took less than two. The
+                    platform was a team effort, and that result belongs to the whole team and to the staff who tested
+                    it. This page is mostly about what happened to a photo before anyone could search for it.
                 </p>
 
                 <h2 id="my-part">My part</h2>
                 <p>
                     I spent May to August 2026 as an AI/software engineering intern at the Massachusetts Executive
-                    Office of Technology Services and Security. Most of my time went into three things:
+                    Office of Technology Services and Security. We built the platform as a team, but four pieces of it
+                    were mine end to end. I built them, shipped them and was responsible for them:
                 </p>
                 <ul>
-                    <li>the ingestion pipeline that turns an uploaded photo into searchable metadata,</li>
+                    <li>
+                        the AWS CDK infrastructure for the ingestion pipeline, which turns an uploaded photo into
+                        searchable metadata (the code that runs inside it was shared work),
+                    </li>
                     <li>prompt caching on the natural-language search endpoint,</li>
-                    <li>sign-in for agency staff, through Cognito and enterprise SSO.</li>
+                    <li>sign-in for agency staff, through Cognito and enterprise SSO,</li>
+                    <li>the frontend’s data layer, built on TanStack Query.</li>
                 </ul>
-                <p>The rest of the platform shows up here too, since the pieces only make sense together.</p>
+                <p>
+                    The rest of the platform shows up here too, since the pieces only make sense together.
+                </p>
 
                 <h2 id="problem">The problem</h2>
                 <p>
-                    The photos document ecological restoration projects, things like streambank work and culverts.
-                    They were stored, but they weren’t findable. A photo had a file name and not much else, so
+                    The photos document restoration projects, like streambank work and culverts. They were stored
+                    but not findable. A photo had a file name and not much else, so
                     finding “the culvert in Groton from last spring” meant scrolling.
                 </p>
 
                 <h2 id="metadata">Why the metadata was hard</h2>
                 <p>
-                    Nobody is going to hand-tag 100,000 photos, so a model has to look at each one. That makes every
-                    upload depend on a call that’s slow compared to the upload itself, and that can fail. The tags
+                    Nobody will hand-tag 100,000 photos, so a model looks at each one, and that call is slow and can
+                    fail. The tags
                     also have to come from a fixed vocabulary. If the model describes the same thing in different
                     words each time, search can’t match on it.
                 </p>
                 <p>
-                    Location was a separate problem. Many photos carry GPS coordinates in their EXIF data, but
-                    coordinates aren’t what staff search for. They search for a place or a project.
+                    Location was a separate problem. Many photos carry GPS coordinates, but staff search for a place
+                    or a project, not coordinates.
                 </p>
 
                 <h2 id="ingestion">Image ingestion</h2>
@@ -59,9 +66,6 @@ export default function Commonwealth() {
                 </p>
 
                 <h2 id="two-queues">Two queues</h2>
-                <p>
-                    The tagging path has two SQS queues on it, and a successful photo goes through both.
-                </p>
                 <p>
                     <strong>Queue 1 holds work.</strong> When an upload is confirmed, a small message goes on it:
                     this photo, at this S3 key. That’s the end of the upload for the person doing it. If 300 photos
@@ -98,8 +102,8 @@ export default function Commonwealth() {
                 <h2 id="inference">Model inference</h2>
                 <p>
                     The worker takes one message at a time. It sends the image to a vision-language model on Bedrock
-                    along with the approved tag vocabulary, and asks for tags from that list. Bedrock just answers the
-                    worker’s request. It’s the worker that puts the result on queue 2, not Bedrock.
+                    along with the approved tag vocabulary, and asks for tags from that list. Bedrock only answers; the
+                    worker puts the result on queue 2.
                 </p>
 
                 <h2 id="geography">Geographic search</h2>
@@ -127,7 +131,7 @@ export default function Commonwealth() {
 
                 <h2 id="search">Natural-language search</h2>
                 <p>
-                    Search is a different request path from ingestion, and it uses the model differently. Someone
+                    Search is a separate path from ingestion, and it uses the model differently. Someone
                     types a question. The model doesn’t write SQL. It turns the question into a structured filter, a
                     project, a date range, some tags, and the backend builds a parameterized query from that and
                     refuses to run anything that isn’t a plain <code>SELECT</code>.
@@ -148,14 +152,17 @@ export default function Commonwealth() {
                     without an error. Otherwise it becomes visible again after a timeout and gets another try. After
                     three failed receives, the queue moves it to its own dead-letter queue, where it waits for a
                     person instead of blocking the photos behind it. A dashboard shows how deep both dead-letter
-                    queues are, which is the practical way to notice tagging is failing before someone reports
-                    missing tags.
+                    queues are, so failed tagging gets noticed before anyone reports missing tags.
                 </p>
                 <p>
                     CloudWatch collects the logs and the tagging success and failure counts. X-Ray tracing needed a
                     small fix: SQS doesn’t carry trace context across a queue by itself, so each send stamps the
                     trace header onto the message. That way one upload’s confirm, tagging and write show up as one
-                    trace instead of three unrelated ones. The infrastructure is defined in AWS CDK.
+                    trace instead of three unrelated ones.
+                </p>
+                <p>
+                    I wrote the CDK stack that defines all of this: four Lambdas, both queues and their dead-letter
+                    queues, the API Gateway and two CloudWatch dashboards. Its tests check each queue’s retry limit.
                 </p>
                 <p>
                     In the burst tests we observed, {cw.burst.size} images at once went through with {cw.burst.failed}{' '}
@@ -169,6 +176,15 @@ export default function Commonwealth() {
                     permissions come from group membership in the identity provider.
                 </p>
 
+                <h2 id="frontend-data">The frontend’s data layer</h2>
+                <p>
+                    I owned how the React app fetches and caches data, with TanStack Query. Every request goes through
+                    a shared key factory, so the same question always gets the same cache key. Hovering over Search or QA/QC in the navigation starts fetching that page’s data, and
+                    when the click lands, the page finds it already cached. And invalidating a short key clears every
+                    filtered variant under it. Results stay fresh for a minute and stay in memory for ten. One handler
+                    sends any expired session back to sign-in.
+                </p>
+
                 <h2 id="cost">Cost</h2>
                 <p>
                     Every search request starts with the same long block of instructions: the database schema and
@@ -178,8 +194,7 @@ export default function Commonwealth() {
                     {cw.caching.reduction.replace('~', '')}.
                 </p>
                 <p>
-                    That number is about search only. Tagging photos on the way in is a separate cost, and the{' '}
-                    {cw.caching.reduction.replace('~', '')} says nothing about it, or about the system’s total bill.
+                    That’s search only. It says nothing about the cost of tagging photos, or the total bill.
                 </p>
 
                 <h2 id="results">What we measured</h2>
