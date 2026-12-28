@@ -15,6 +15,7 @@ const LabExperiment = lazy(() => import('./routes/LabExperiment'));
 const Notes = lazy(() => import('./routes/Notes'));
 const Note = lazy(() => import('./routes/Note'));
 const About = lazy(() => import('./routes/About'));
+const Outside = lazy(() => import('./routes/Outside'));
 const Resume = lazy(() => import('./routes/Resume'));
 const Benchmarks = lazy(() => import('./routes/Benchmarks'));
 const Page = lazy(() => import('./routes/Page'));
@@ -57,6 +58,7 @@ export default function App() {
                         <Route path="/notes" element={<Notes />} />
                         <Route path="/notes/:slug" element={<Note />} />
                         <Route path="/about" element={<About />} />
+                        <Route path="/outside" element={<Outside />} />
                         <Route path="/resume" element={<Resume />} />
                         <Route path="/benchmarks" element={<Benchmarks />} />
                         {PAGE_SLUGS.map((s) => (

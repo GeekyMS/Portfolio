@@ -19,6 +19,7 @@ export function routes() {
         '/notes',
         ...notes.filter((n) => !n.draft).map((n) => `/notes/${n.slug}`),
         '/about',
+        '/outside',
         '/resume',
         '/benchmarks',
         ...pages.filter((p) => !p.draft && PAGE_SLUGS.includes(p.slug)).map((p) => `/${p.slug}`),

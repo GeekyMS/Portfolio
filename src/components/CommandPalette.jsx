@@ -17,6 +17,12 @@ function buildItems() {
         { group: 'Pages', title: 'Lab', to: '/lab', keywords: 'experiments' },
         { group: 'Pages', title: 'Notes', to: '/notes', keywords: 'writing blog' },
         { group: 'Pages', title: 'About', to: '/about' },
+        {
+            group: 'Pages',
+            title: 'Outside of work',
+            to: '/outside',
+            keywords: 'speedcubing cube 3x3 rubik formula 1 f1 lifting gym gaming tinkering hobbies',
+        },
         { group: 'Pages', title: 'Résumé', to: resumeHref, keywords: 'resume cv', external: !!site.resumePdf },
         { group: 'Pages', title: 'Benchmarks', to: '/benchmarks', keywords: 'measurements gflops' },
         ...pages.filter((p) => !p.draft).map((p) => ({ group: 'Pages', title: p.title, to: `/${p.slug}` })),

@@ -18,8 +18,13 @@ const ResumeLink = (props) =>
         </NavLink>
     );
 
+// Pages that belong to a nav section (such as /outside under About) light
+// that section's link without claiming to be its page.
+const inSection = (item, pathname) => item.also?.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
 export default function SiteHeader() {
     const { open } = usePalette();
+    const { pathname } = useLocation();
     const shortcut = useShortcutLabel();
     const [menuOpen, setMenuOpen] = useState(false);
     const menuButton = useRef(null);
@@ -41,7 +46,7 @@ export default function SiteHeader() {
                 </Link>
                 <nav className="primary-nav" aria-label="Primary">
                     {nav.map((item) => (
-                        <NavLink key={item.to} to={item.to} end={item.end} className="draw">
+                        <NavLink key={item.to} to={item.to} end={item.end} className={inSection(item, pathname) ? 'draw is-section' : 'draw'}>
                             {item.label}
                         </NavLink>
                     ))}
@@ -78,6 +83,7 @@ function MenuSheet({ onClose, onSearch }) {
     const ref = useRef(null);
     const location = useLocation();
     const first = useRef(location.key);
+    const { pathname } = location;
 
     useEffect(() => {
         if (location.key !== first.current) onClose();
@@ -125,7 +131,7 @@ function MenuSheet({ onClose, onSearch }) {
             </div>
             <nav className="wrap sheet-nav" aria-label="Primary">
                 {nav.map((item) => (
-                    <NavLink key={item.to} to={item.to} end={item.end}>
+                    <NavLink key={item.to} to={item.to} end={item.end} className={inSection(item, pathname) ? 'is-section' : undefined}>
                         {item.label}
                     </NavLink>
                 ))}

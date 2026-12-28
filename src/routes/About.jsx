@@ -47,8 +47,8 @@ export default function About() {
                         OpenCV.
                     </p>
                     <p>
-                        Outside of engineering: Formula 1, lifting and exercise science, robotics, and experimenting with
-                        my development environment. The current setup is on <Link to="/uses">/uses</Link>.
+                        <Link to="/outside">Outside of work</Link>, I’m usually rooting for Lewis Hamilton, lifting or
+                        trying to beat my 11.32-second solve on a 3×3. You can try the cube yourself.
                     </p>
                 </div>
 

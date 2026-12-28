@@ -20,7 +20,8 @@ export const nav = [
     { to: '/work', label: 'Work' },
     { to: '/lab', label: 'Lab' },
     { to: '/notes', label: 'Notes' },
-    { to: '/about', label: 'About' },
+    // /outside is part of About, so About stays lit there.
+    { to: '/about', label: 'About', also: ['/outside'] },
 ];
 
 // Markdown pages in content/pages/ that get a top-level URL once published.

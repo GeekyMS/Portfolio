@@ -22,6 +22,7 @@ export default function SiteFooter() {
                     <a href={site.linkedin}>LinkedIn</a>
                     {site.resumePdf ? <a href={resumeHref}>Résumé (PDF)</a> : <Link to={resumeHref}>Résumé</Link>}
                     <Link to="/benchmarks">Benchmarks</Link>
+                    <Link to="/outside">Outside of work</Link>
                     {published.map((p) => (
                         <Link key={p.slug} to={`/${p.slug}`}>
                             {p.title}
