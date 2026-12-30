@@ -223,8 +223,8 @@ export default function Commonwealth() {
 
                 <p>
                     I’m reading <em>Designing Data-Intensive Applications</em> partly because of this project. The
-                    question I brought to it is in a <Link to="/notes/ddia">reading note</Link>: when does a queue
-                    make a system more reliable, and when does it only move the complexity somewhere else?
+                    question I brought to it: when does a queue make a system more reliable, and when does it only
+                    move the complexity somewhere else?
                 </p>
             </div>
         </>

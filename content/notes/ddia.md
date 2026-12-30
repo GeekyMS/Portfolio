@@ -1,6 +1,6 @@
 ---
 title: Reading Designing Data-Intensive Applications
-publish: true
+publish: false
 stage: seedling
 project: commonwealth
 reading:

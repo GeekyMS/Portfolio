@@ -23,4 +23,4 @@ summary: What I'm spending time on at the moment.
 - GPU programming and performance: where the time goes, and why.
 - How ML training and inference systems are built underneath the frameworks.
 - Operating systems: scheduling, memory protection, and how to give a program exactly the access it needs.
-- Distributed systems that keep working when parts of them don't. I'm reading *Designing Data-Intensive Applications* for this ([[ddia|notes]]), and *Crafting Interpreters*.
+- Distributed systems that keep working when parts of them don't. I'm reading *Designing Data-Intensive Applications* for this, and *Crafting Interpreters*.

@@ -84,6 +84,6 @@ export const toolIndex = [
 ];
 
 export const reading = [
-    { title: 'Designing Data-Intensive Applications', author: 'Martin Kleppmann', note: 'ddia' },
+    { title: 'Designing Data-Intensive Applications', author: 'Martin Kleppmann' },
     { title: 'Crafting Interpreters', author: 'Robert Nystrom' },
 ];
