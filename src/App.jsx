@@ -1,67 +1,77 @@
-import { useState, useEffect, useRef } from 'react'
-import { Routes, Route } from 'react-router-dom'
-import Navbar from './components/Navbar'
-import Footer from './components/Footer'
-import Home from './routes/Home'
-import Work from './routes/Work'
-import ProjectPage from './routes/ProjectPage'
-import Experience from './routes/Experience'
-import Notes from './routes/Notes'
-import NotePage from './routes/NotePage'
-import About from './routes/About'
-import NotFound from './routes/NotFound'
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import SiteHeader from './components/SiteHeader';
+import SiteFooter from './components/SiteFooter';
+import { PaletteProvider } from './components/CommandPalette';
+import { redirects } from './content/projects';
+import { PAGE_SLUGS } from './content/site';
+import Home from './routes/Home';
 
-const DARK_QUERY = '(prefers-color-scheme: dark)'
-const getSystemTheme = () => (window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light')
+// Home ships with the main bundle; every other page loads its own chunk.
+const Work = lazy(() => import('./routes/Work'));
+const Project = lazy(() => import('./routes/Project'));
+const Lab = lazy(() => import('./routes/Lab'));
+const LabExperiment = lazy(() => import('./routes/LabExperiment'));
+const Notes = lazy(() => import('./routes/Notes'));
+const Note = lazy(() => import('./routes/Note'));
+const About = lazy(() => import('./routes/About'));
+const Outside = lazy(() => import('./routes/Outside'));
+const Resume = lazy(() => import('./routes/Resume'));
+const Benchmarks = lazy(() => import('./routes/Benchmarks'));
+const Page = lazy(() => import('./routes/Page'));
+const NotFound = lazy(() => import('./routes/NotFound'));
 
-function App() {
-  // Starts from the device setting and follows it live until the visitor uses the toggle.
-  const [theme, setTheme] = useState(getSystemTheme)
-  const userChoseTheme = useRef(false)
-  useEffect(() => {
-    const query = window.matchMedia(DARK_QUERY)
-    const onSystemChange = (event) => {
-      if (!userChoseTheme.current) setTheme(event.matches ? 'dark' : 'light')
-    }
-    query.addEventListener('change', onSystemChange)
-    return () => query.removeEventListener('change', onSystemChange)
-  }, [])
-  useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-    }
-  }, [theme])
-  const handleThemeSwitch = () => {
-    userChoseTheme.current = true
-    setTheme(theme === 'dark' ? 'light' : 'dark')
-  }
-  return (
-    <div className="min-h-screen bg-page text-fg">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:border-2 focus:border-current focus:bg-surface focus:px-4 focus:py-2 font-mono text-sm font-bold no-underline text-current"
-      >
-        Skip to content
-      </a>
-      <Navbar theme={theme} onThemeSwitch={handleThemeSwitch} />
-      <main id="main" tabIndex={-1} className="focus:outline-none">
-      <Routes>
-        <Route path="/" element={<Home theme={theme} />} />
-        <Route path="/work" element={<Work />} />
-        <Route path="/work/:slug" element={<ProjectPage />} />
-        <Route path="/experience" element={<Experience />} />
-        <Route path="/experience/:slug" element={<ProjectPage />} />
-        <Route path="/notes" element={<Notes />} />
-        <Route path="/notes/:slug" element={<NotePage />} />
-        <Route path="/about" element={<About />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-      </main>
-      <Footer />
-    </div>
-  )
+// New page: start at the top and move focus to <main> so screen readers land on
+// the content. Back/forward leaves scroll restoration to the browser.
+function RouteEffects() {
+    const { pathname, hash } = useLocation();
+    const type = useNavigationType();
+    const first = useRef(true);
+    useEffect(() => {
+        if (first.current) {
+            first.current = false;
+            return;
+        }
+        if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+        else if (type !== 'POP') window.scrollTo(0, 0);
+        document.getElementById('main')?.focus({ preventScroll: true });
+    }, [pathname, hash, type]);
+    return null;
 }
 
-export default App
+export default function App() {
+    return (
+        <PaletteProvider>
+            <a href="#main" className="skip-link">
+                Skip to content
+            </a>
+            <SiteHeader />
+            <main id="main" tabIndex={-1}>
+                <RouteEffects />
+                <Suspense fallback={<div style={{ minHeight: '70vh' }} />}>
+                    <Routes>
+                        <Route path="/" element={<Home />} />
+                        <Route path="/work" element={<Work />} />
+                        <Route path="/work/:slug" element={<Project />} />
+                        <Route path="/lab" element={<Lab />} />
+                        <Route path="/lab/:slug" element={<LabExperiment />} />
+                        <Route path="/notes" element={<Notes />} />
+                        <Route path="/notes/:slug" element={<Note />} />
+                        <Route path="/about" element={<About />} />
+                        <Route path="/outside" element={<Outside />} />
+                        <Route path="/resume" element={<Resume />} />
+                        <Route path="/benchmarks" element={<Benchmarks />} />
+                        {PAGE_SLUGS.map((s) => (
+                            <Route key={s} path={`/${s}`} element={<Page />} />
+                        ))}
+                        {Object.entries(redirects).map(([from, to]) => (
+                            <Route key={from} path={from} element={<Navigate to={to} replace />} />
+                        ))}
+                        <Route path="*" element={<NotFound />} />
+                    </Routes>
+                </Suspense>
+            </main>
+            <SiteFooter />
+        </PaletteProvider>
+    );
+}

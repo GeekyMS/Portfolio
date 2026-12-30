@@ -1,15 +1,8 @@
-<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-    <rect x="2" y="2" width="28" height="28" fill="#1a1a1a" stroke="#f0f0f0" stroke-width="2"/>
-    
-    <text 
-        x="50%" 
-        y="55%" 
-        dominant-baseline="middle" 
-        text-anchor="middle" 
-        font-family="'Arial Black', system-ui, sans-serif" 
-        font-size="16" 
-        font-weight="900" 
-        fill="#f0f0f0">
-        RA
-    </text>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24">
+  <rect width="24" height="24" rx="4" fill="#FAF9F4"/>
+  <g fill="none" stroke="#191917" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M12 15.2l7.2 3.3-7.2 3.3-7.2-3.3z"/>
+    <path d="M12 9.2l7.2 3.3-7.2 3.3-7.2-3.3z" fill="#FAF9F4"/>
+    <path d="M12 3.2l7.2 3.3-7.2 3.3-7.2-3.3z" fill="#F34B21"/>
+  </g>
 </svg>

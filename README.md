@@ -1,12 +1,41 @@
-# React + Vite
+# razaalaqaband.com
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Vite + React, prerendered to static HTML at build time, deployed on Vercel.
 
-Currently, two official plugins are available:
+```bash
+npm install
+npm run dev       # http://localhost:5173, drafts visible
+npm run build     # client bundle + prerendered pages in dist/
+npm run preview   # serves dist/ the way Vercel will (real 404s, prerendered routes)
+npm run lint
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Where things live
 
-## Expanding the ESLint configuration
+| What | Where |
+| --- | --- |
+| Notes (Markdown, Obsidian-friendly) | `content/notes/*.md`. See `content/README.md` |
+| /now, /uses, /papers, /changelog | `content/pages/*.md` (drafts until `publish: true`) |
+| Projects, roles, dates, outcomes | `src/content/projects.js` |
+| Every measured number | `src/content/benchmarks.js` |
+| Homepage memory-stack milestones | `src/content/milestones.js` |
+| Lab experiments | `src/content/lab.js`, `src/components/diagrams/` |
+| Case-study prose | `src/case-studies/*.jsx` |
+| Contact links, education, skills | `src/content/site.js` |
+| Images for notes | `public/notes/media/` |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Résumé
+
+Put the PDF at `public/resume.pdf`. The header's Résumé link then points
+straight at it; until then it points at the HTML résumé at `/resume`.
+
+## Build pipeline
+
+- `build/markdown.js` turns Markdown into modules at build time (KaTeX,
+  Shiki highlighting, `[[wikilinks]]`, callouts, dated `## Update` sections).
+  Files without `publish: true` are excluded from production builds.
+- `src/entry-server.jsx` + `scripts/prerender.mjs` render every route to
+  `dist/<route>/index.html`, plus `404.html`, redirect stubs, `sitemap.xml`
+  and `robots.txt`.
+- `vercel.json` sends old URLs (`/experience`, `/experience/eotss`, …) to
+  their new pages with permanent redirects.
